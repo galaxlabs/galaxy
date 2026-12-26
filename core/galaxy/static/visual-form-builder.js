@@ -323,6 +323,49 @@
     return groupsHtml || `<p class="vfb-empty">No matching field types.</p>`;
   }
 
+  const childColumnCache = new Map();
+  const childColumnInFlight = new Set();
+
+  function fetchChildColumns(target) {
+    const key = (target || "").trim();
+    if (!key || childColumnCache.has(key) || childColumnInFlight.has(key)) return;
+    childColumnInFlight.add(key);
+    fetch(`/api/v1/studio/doctypes/${encodeURIComponent(key)}`, { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((payload) => {
+        const fields = payload?.data?.definition?.fields || payload?.data?.schema?.fields || [];
+        const nonLayout = fields.filter(
+          (f) => !["Tab Break", "Section Break", "Column Break", "Heading", "HTML", "Button", "Fold", "Spacer", "Image Display"].includes(f.fieldtype),
+        );
+        const listCols = nonLayout.filter((f) => f.in_list_view);
+        const chosen = (listCols.length > 0 ? listCols : nonLayout).slice(0, 6);
+        childColumnCache.set(key, chosen.map((f) => f.label || f.fieldname));
+        render();
+      })
+      .catch(() => {
+        childColumnCache.set(key, []);
+      })
+      .finally(() => {
+        childColumnInFlight.delete(key);
+      });
+  }
+
+  function renderChildTablePreview(field) {
+    const target = (field.relation_target || field.options || "").trim();
+    if (!target) {
+      return `<div class="vfb-child-preview"><div class="vfb-child-preview-head"><span>No.</span><span>Target DocType not set</span></div><div class="vfb-child-preview-empty">Select a target in Options</div></div>`;
+    }
+    if (!childColumnCache.has(target)) {
+      fetchChildColumns(target);
+      return `<div class="vfb-child-preview"><div class="vfb-child-preview-head"><span>No.</span><span>${escapeHtml(target)}</span></div><div class="vfb-child-preview-empty">Loading columns from ${escapeHtml(target)}...</div></div>`;
+    }
+    const cols = childColumnCache.get(target);
+    if (!cols || cols.length === 0) {
+      return `<div class="vfb-child-preview"><div class="vfb-child-preview-head"><span>No.</span><span>${escapeHtml(target)}</span></div><div class="vfb-child-preview-empty">No columns found on ${escapeHtml(target)}</div></div>`;
+    }
+    return `<div class="vfb-child-preview"><div class="vfb-child-preview-head"><span class="vfb-cp-no">No.</span>${cols.map((c) => `<span>${escapeHtml(c)}</span>`).join("")}</div><div class="vfb-child-preview-empty">No Data · ${escapeHtml(target)} (${cols.length} cols)</div></div>`;
+  }
+
   function renderCanvas(tabs) {
     if (state.activeTabIdx >= tabs.length) state.activeTabIdx = Math.max(0, tabs.length - 1);
     const activeTab = tabs[state.activeTabIdx] || tabs[0];
@@ -392,10 +435,7 @@
                     </div>
                     ${
                       field.fieldtype === "Table" || field.fieldtype === "Table MultiSelect"
-                        ? `<div class="vfb-child-preview">
-                            <div class="vfb-child-preview-head"><span>No.</span><span>Child Columns</span><span>${escapeHtml(field.options || "Target DocType")}</span></div>
-                            <div class="vfb-child-preview-empty">No Data (Child Table Preview)</div>
-                          </div>`
+                        ? renderChildTablePreview(field)
                         : field.fieldtype === "Check"
                         ? `<div class="vfb-mini-check" aria-hidden="true"><span>☐</span> ${escapeHtml(field.label || field.fieldname)}</div>`
                         : ["Text", "Small Text", "Long Text", "Markdown", "Code", "JSON"].includes(field.fieldtype)
