@@ -48,7 +48,16 @@
   <div class="gx-saved-filters" data-saved-filters aria-label="Saved filters"></div>
   <div class="gx-bulk-bar" data-bulk-bar hidden>
     <span><strong data-bulk-count>0</strong> selected</span>
-    <button type="button" class="gx-bulk-clear" data-bulk-clear>Clear selection</button>
+    <div class="gx-bulk-actions">
+      <details class="gx-action-menu">
+        <summary class="gx-toolbar-btn">Actions ▾</summary>
+        <div class="gx-col-menu">
+          <button type="button" class="gx-cmd-item" style="width:100%;border:0;background:transparent;cursor:pointer;" data-bulk-copy-ids>Copy IDs</button>
+          <button type="button" class="gx-cmd-item" style="width:100%;border:0;background:transparent;cursor:pointer;" data-bulk-export-csv>Export CSV</button>
+        </div>
+      </details>
+      <button type="button" class="gx-bulk-clear" data-bulk-clear>Clear selection</button>
+    </div>
   </div>
   <div class="list-panel-heading">
     <div><p class="eyebrow">Definitions</p><h2 id="doctype-catalog-title">Document catalog</h2></div>
@@ -62,7 +71,7 @@
         <tr data-list-row data-search-value="{{ dt.name }} {{ dt.label }} {{ dt.kind }} {{ dt.application }} {{ dt.module }} {{ dt.storage_mode }}">
           <td class="gx-check-col"><input type="checkbox" aria-label="Select {{ dt.name }}" data-bulk-row-check value="{{ dt.name }}"></td>
           <td>
-            <a class="entity-cell" href="/records/{{ dt.name|urlencode }}">
+            <a class="entity-cell" href="/studio/doctypes/{{ dt.name|urlencode }}">
               <span class="entity-mark" aria-hidden="true">{{ dt.name[:1]|upper }}</span>
               <span><strong>{{ dt.label or dt.name }}</strong>{% if dt.label and dt.label != dt.name %}<small>{{ dt.name }}</small>{% endif %}</span>
             </a>
@@ -84,6 +93,14 @@
       </tbody>
     </table>
   </div>
+  <div class="gx-list-footer">
+    <div class="gx-page-sizes" role="group" aria-label="Rows per page">
+      <button type="button" class="is-active" data-page-size="20">20</button>
+      <button type="button" data-page-size="100">100</button>
+      <button type="button" data-page-size="500">500</button>
+    </div>
+    <button type="button" class="gx-toolbar-btn" data-load-more hidden>Load More</button>
+  </div>
 </section>
 {% endblock %}
-{% block scripts %}<script src="/static/list-view.js?v=20261227b" defer></script><script src="/static/studio-drafts.js" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/list-view.js?v=20261227d" defer></script><script src="/static/studio-drafts.js" defer></script>{% endblock %}

@@ -43,7 +43,16 @@
   <div class="gx-saved-filters" data-saved-filters aria-label="Saved filters"></div>
   <div class="gx-bulk-bar" data-bulk-bar hidden>
     <span><strong data-bulk-count>0</strong> selected</span>
-    <button type="button" class="gx-bulk-clear" data-bulk-clear>Clear selection</button>
+    <div class="gx-bulk-actions">
+      <details class="gx-action-menu">
+        <summary class="gx-toolbar-btn">Actions ▾</summary>
+        <div class="gx-col-menu">
+          <button type="button" class="gx-cmd-item" style="width:100%;border:0;background:transparent;cursor:pointer;" data-bulk-copy-ids>Copy IDs</button>
+          <button type="button" class="gx-cmd-item" style="width:100%;border:0;background:transparent;cursor:pointer;" data-bulk-export-csv>Export CSV</button>
+        </div>
+      </details>
+      <button type="button" class="gx-bulk-clear" data-bulk-clear>Clear selection</button>
+    </div>
   </div>
   <div class="list-panel-heading">
     <div><p class="eyebrow">List view</p><h2 id="record-list-title">{{ doctype.label }} records</h2></div>
@@ -59,7 +68,7 @@
           {% for f in fields %}
           <td data-col-key="{{ f.fieldname }}">
             {% if f.fieldname == identity_field %}
-            <a class="entity-cell record-link" href="/records/{{ doctype.name|urlencode }}/{{ record.name|urlencode }}">
+            <a class="entity-cell record-link" href="{{ '/studio/doctypes/' ~ (record.name|urlencode) if doctype.name == 'DocType' else '/records/' ~ (doctype.name|urlencode) ~ '/' ~ (record.name|urlencode) }}">
               <span class="entity-mark entity-mark-small" aria-hidden="true">{{ (record.get(f.fieldname) or record.name)[:1]|upper }}</span>
               <span><strong>{{ record.get(f.fieldname) or record.name }}</strong><small>{{ record.name if record.get(f.fieldname) and record.get(f.fieldname) != record.name else doctype.name }}</small></span>
             </a>
@@ -78,6 +87,14 @@
       </tbody>
     </table>
   </div>
+  <div class="gx-list-footer">
+    <div class="gx-page-sizes" role="group" aria-label="Rows per page">
+      <button type="button" class="is-active" data-page-size="20">20</button>
+      <button type="button" data-page-size="100">100</button>
+      <button type="button" data-page-size="500">500</button>
+    </div>
+    <button type="button" class="gx-toolbar-btn" data-load-more hidden>Load More</button>
+  </div>
 </section>
 {% endblock %}
-{% block scripts %}<script src="/static/list-view.js?v=20261227b" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/list-view.js?v=20261227d" defer></script>{% endblock %}

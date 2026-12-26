@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Galaxy{% endblock %}</title>
   <link rel="stylesheet" href="/static/tailwind.css?v=20261226b">
-  <link rel="stylesheet" href="/static/site.css?v=20261227c">
+  <link rel="stylesheet" href="/static/site.css?v=20261227d">
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-950 antialiased {% block body_class %}{% endblock %}">
   {% if user %}
@@ -35,6 +35,10 @@
           <span>Console</span>
         </a>
       </nav>
+      <button type="button" class="gx-cmd-trigger" data-cmd-open aria-label="Search or jump to page">
+        <span>Search...</span>
+        <kbd>Ctrl+K</kbd>
+      </button>
       <div class="account-menu">
         <span class="user-avatar" aria-hidden="true">{{ user[:1]|upper }}</span>
         <span class="user-copy" title="Signed in as {{ user }}"><small>Signed in</small><strong>{{ user }}</strong></span>
@@ -55,15 +59,15 @@
         <button type="button" class="gx-sidebar-toggle" data-sidebar-toggle aria-expanded="true" title="Collapse sidebar">«</button>
       </div>
       <nav class="gx-sidebar-nav">
-        <div class="gx-nav-group">
-          <div class="gx-nav-label">Workspace</div>
+        <details class="gx-nav-group" open>
+          <summary class="gx-nav-label">Workspace</summary>
           <a href="/"><span class="gx-ico" aria-hidden="true">⌂</span><span class="gx-text">Home</span></a>
           <a href="/records"><span class="gx-ico" aria-hidden="true">▤</span><span class="gx-text">Records</span></a>
           <a href="/records/DocType"><span class="gx-ico" aria-hidden="true">◫</span><span class="gx-text">DocTypes</span></a>
           <a href="/console"><span class="gx-ico" aria-hidden="true">⌘</span><span class="gx-text">Console</span></a>
-        </div>
-        <div class="gx-nav-group">
-          <div class="gx-nav-label">Studio</div>
+        </details>
+        <details class="gx-nav-group" open>
+          <summary class="gx-nav-label">Studio</summary>
           <a href="/studio/apps"><span class="gx-ico" aria-hidden="true">⊞</span><span class="gx-text">Apps &amp; Modules</span></a>
           <a href="/studio/doctypes/new"><span class="gx-ico" aria-hidden="true">＋</span><span class="gx-text">New DocType</span></a>
           <a href="/studio/doctypes/Module%20Def"><span class="gx-ico" aria-hidden="true">◧</span><span class="gx-text">Form Builder</span></a>
@@ -73,14 +77,24 @@
           <a href="/studio/print-formats"><span class="gx-ico" aria-hidden="true">⎙</span><span class="gx-text">Print Formats</span></a>
           <a href="/studio/registry"><span class="gx-ico" aria-hidden="true">◈</span><span class="gx-text">Parts Registry</span></a>
           <a href="/studio/ops"><span class="gx-ico" aria-hidden="true">◉</span><span class="gx-text">Ops &amp; Audit</span></a>
-        </div>
+        </details>
       </nav>
     </aside>{% endif %}
     <main class="content {% block main_class %}{% endblock %}" id="main-content">
       {% block content %}{% endblock %}
     </main>
   {% if user %}</div>
-  <script src="/static/sidebar.js?v=20261227c" defer></script>{% endif %}
+  <div class="gx-cmd-backdrop" data-cmd-modal hidden role="dialog" aria-modal="true" aria-label="Command palette">
+    <div class="gx-cmd-dialog">
+      <div class="gx-cmd-head">
+        <input type="search" data-cmd-input placeholder="Search pages or type a command..." autocomplete="off">
+        <button type="button" class="gx-toolbar-btn" data-cmd-close>Esc</button>
+      </div>
+      <div class="gx-cmd-list" data-cmd-list></div>
+    </div>
+  </div>
+  <script src="/static/sidebar.js?v=20261227c" defer></script>
+  <script src="/static/command-palette.js?v=20261227d" defer></script>{% endif %}
   <script src="/static/galaxy-form-events.js?v=20261226c" defer></script>
   {% block scripts %}{% endblock %}
 </body>
