@@ -500,7 +500,32 @@
             <label><input type="checkbox" data-vfb-prop="hidden" ${field.hidden ? "checked" : ""} /> Hidden</label>
             <label><input type="checkbox" data-vfb-prop="in_list_view" ${field.in_list_view ? "checked" : ""} /> In List View</label>
             <label><input type="checkbox" data-vfb-prop="in_filter" ${field.in_filter ? "checked" : ""} /> In Filter</label>
+            <label><input type="checkbox" data-vfb-prop="ignore_user_permissions" ${field.ignore_user_permissions ? "checked" : ""} /> Ignore User Perms</label>
+            <label><input type="checkbox" data-vfb-prop="allow_on_submit" ${field.allow_on_submit ? "checked" : ""} /> Allow on Submit</label>
           </div>
+          <label class="vfb-prop">
+            <span>Placeholder</span>
+            <input type="text" data-vfb-prop="placeholder" value="${escapeHtml(field.placeholder)}" placeholder="Hint text shown in input" />
+          </label>
+          <label class="vfb-prop">
+            <span>Fetch From (link.field)</span>
+            <input type="text" data-vfb-prop="fetch_from" value="${escapeHtml(field.fetch_from)}" placeholder="e.g. customer.email" />
+          </label>
+          <div class="vfb-prop-checks">
+            <label><input type="checkbox" data-vfb-prop="fetch_if_empty" ${field.fetch_if_empty ? "checked" : ""} /> Fetch if Empty</label>
+          </div>
+          <label class="vfb-prop">
+            <span>Depends On (display)</span>
+            <input type="text" data-vfb-prop="depends_on" value="${escapeHtml(field.depends_on)}" placeholder="e.g. status == 'Approved'" />
+          </label>
+          <label class="vfb-prop">
+            <span>Mandatory Depends On</span>
+            <input type="text" data-vfb-prop="mandatory_depends_on" value="${escapeHtml(field.mandatory_depends_on)}" placeholder="e.g. type == 'Credit'" />
+          </label>
+          <label class="vfb-prop">
+            <span>Read Only Depends On</span>
+            <input type="text" data-vfb-prop="read_only_depends_on" value="${escapeHtml(field.read_only_depends_on)}" placeholder="e.g. docstatus == '1'" />
+          </label>
         `
             : `<p class="vfb-tip">Layout controls shape tabs, sections, and columns without creating database columns.</p>`
         }

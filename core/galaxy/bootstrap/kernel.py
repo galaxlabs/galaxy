@@ -956,6 +956,22 @@ KERNEL_MIGRATIONS: list[tuple[int, str, str]] = [
             ON "__Job" (status, run_after);
         """,
     ),
+    (
+        12,
+        "docfield_frappe16_properties",
+        """
+        -- Frappe 16 dynamic field rules & UX properties on __DocField (additive)
+        ALTER TABLE "__DocField"
+            ADD COLUMN IF NOT EXISTS fetch_from TEXT,
+            ADD COLUMN IF NOT EXISTS fetch_if_empty BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS depends_on TEXT,
+            ADD COLUMN IF NOT EXISTS mandatory_depends_on TEXT,
+            ADD COLUMN IF NOT EXISTS read_only_depends_on TEXT,
+            ADD COLUMN IF NOT EXISTS placeholder TEXT,
+            ADD COLUMN IF NOT EXISTS ignore_user_permissions BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS allow_on_submit BOOLEAN NOT NULL DEFAULT FALSE;
+        """,
+    ),
 ]
 
 

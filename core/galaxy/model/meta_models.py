@@ -211,6 +211,14 @@ class DocFieldDraft(BaseModel):
     required: bool = False
     in_list_view: bool = False
     options: Any = None
+    fetch_from: str | None = None
+    fetch_if_empty: bool = False
+    depends_on: str | None = None
+    mandatory_depends_on: str | None = None
+    read_only_depends_on: str | None = None
+    placeholder: str | None = None
+    ignore_user_permissions: bool = False
+    allow_on_submit: bool = False
 
     @field_validator("fieldname")
     @classmethod
