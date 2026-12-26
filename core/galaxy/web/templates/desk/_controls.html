@@ -96,13 +96,13 @@
     </tr></thead><tbody data-grid-body>
       {% for row in rows or [] %}{% set row_index = loop.index0 %}<tr class="align-top" data-child-row>
         {% for child_field in child.fields if not child_field.hidden and not child_field.is_system and child_field.category != "layout" and (not selection or child_field.fieldtype == "Link") %}<td data-child-field-shell="{{ child_field.fieldname }}" data-label="{{ child_field.label }}"{% if child_field.depends_on %} data-depends-on='{{ child_field.depends_on|tojson }}'{% endif %}{% if child_field.visible_when %} data-visible-when='{{ child_field.visible_when|tojson }}'{% endif %}{% if child_field.required_when %} data-required-when='{{ child_field.required_when|tojson }}'{% endif %}{% if child_field.read_only_when %} data-read-only-when='{{ child_field.read_only_when|tojson }}'{% endif %}>{{ field_control(child_field, row.get(child_field.fieldname), grid.fieldname ~ '[' ~ row_index ~ '][' ~ child_field.fieldname ~ ']', editable, child.name) }}</td>{% endfor %}
-        {% if editable %}<td class="row-actions whitespace-nowrap"><button type="button" class="btn-link mr-2" data-move-up aria-label="Move row up">Up</button><button type="button" class="btn-link mr-2" data-move-down aria-label="Move row down">Down</button><button type="button" class="btn-link danger text-red-700" data-remove-row>Remove</button>{% for key in ('id', 'name') if row.get(key) %}<input type="hidden" data-child-system="{{ key }}" value="{{ row.get(key) }}">{% endfor %}</td>{% endif %}
+        {% if editable %}<td class="row-actions whitespace-nowrap"><button type="button" class="btn-link mr-2" data-expand-row aria-label="Expand row editor" title="Expand row">✎ Edit</button><button type="button" class="btn-link mr-2" data-move-up aria-label="Move row up">Up</button><button type="button" class="btn-link mr-2" data-move-down aria-label="Move row down">Down</button><button type="button" class="btn-link danger text-red-700" data-remove-row>Remove</button>{% for key in ('id', 'name') if row.get(key) %}<input type="hidden" data-child-system="{{ key }}" value="{{ row.get(key) }}">{% endfor %}</td>{% endif %}
       </tr>{% endfor %}
     </tbody></table></div>
     {% if not rows and not editable %}<p class="empty-state">No {{ grid.label|lower }}.</p>{% endif %}
     {% if editable %}<template data-row-template><tr data-child-row>
       {% for child_field in child.fields if not child_field.hidden and not child_field.is_system and child_field.category != "layout" and (not selection or child_field.fieldtype == "Link") %}<td data-child-field-shell="{{ child_field.fieldname }}" data-label="{{ child_field.label }}"{% if child_field.depends_on %} data-depends-on='{{ child_field.depends_on|tojson }}'{% endif %}{% if child_field.visible_when %} data-visible-when='{{ child_field.visible_when|tojson }}'{% endif %}{% if child_field.required_when %} data-required-when='{{ child_field.required_when|tojson }}'{% endif %}{% if child_field.read_only_when %} data-read-only-when='{{ child_field.read_only_when|tojson }}'{% endif %}>{{ field_control(child_field, none, grid.fieldname ~ '[__INDEX__][' ~ child_field.fieldname ~ ']', true, child.name) }}</td>{% endfor %}
-      <td class="row-actions whitespace-nowrap"><button type="button" class="btn-link mr-2" data-move-up aria-label="Move row up">Up</button><button type="button" class="btn-link mr-2" data-move-down aria-label="Move row down">Down</button><button type="button" class="btn-link danger text-red-700" data-remove-row>Remove</button></td>
+      <td class="row-actions whitespace-nowrap"><button type="button" class="btn-link mr-2" data-expand-row aria-label="Expand row editor" title="Expand row">✎ Edit</button><button type="button" class="btn-link mr-2" data-move-up aria-label="Move row up">Up</button><button type="button" class="btn-link mr-2" data-move-down aria-label="Move row down">Down</button><button type="button" class="btn-link danger text-red-700" data-remove-row>Remove</button></td>
     </tr></template>{% endif %}
     {% endif %}
   </section>
@@ -136,7 +136,29 @@
             <div class="field-detail-head"><div><span class="eyebrow">DocField properties</span><strong>Field detail — {{ row.get('fieldname') or 'New field' }}</strong></div><button type="button" class="field-detail-close" data-close-field-detail aria-label="Close field properties">×</button></div>
             <div class="field-type-guidance" data-field-type-guidance></div>
             <div class="field-detail-body">
-            <div class="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">{% for child_field in child.fields if not child_field.hidden and not child_field.is_system and child_field.category != 'layout' and child_field.fieldname not in ('id', 'name') %}<div class="min-w-0"><label class="mb-1 block text-[11px] font-bold tracking-wide text-slate-500 uppercase" for="builder-detail-{{ child_field.fieldname }}-{{ row_index }}">{{ child_field.label }}</label>{{ field_control(child_field, row.get(child_field.fieldname), field.fieldname ~ '[' ~ row_index ~ '][' ~ child_field.fieldname ~ ']', editable, child.name, 'builder-detail-' ~ child_field.fieldname ~ '-' ~ row_index) }}</div>{% endfor %}</div>
+            {% set g_identity = ('fieldname', 'label', 'fieldtype', 'options', 'relation_target', 'child_doctype', 'dynamic_link_source', 'default', 'length', 'precision', 'scale', 'nullable', 'indexed', 'unique') %}
+            {% set g_vis = ('hidden', 'read_only', 'required', 'bold', 'placeholder', 'description', 'help_text', 'show_description_on_click', 'columns', 'width', 'max_height', 'print_width', 'print_hide', 'report_hide') %}
+            {% set g_cond = ('depends_on', 'visible_when', 'required_when', 'read_only_when', 'mandatory_depends_on', 'read_only_depends_on', 'fetch_from', 'fetch_if_empty') %}
+            {% set g_perm = ('permission_level', 'sensitive', 'mask', 'masking_policy', 'ignore_user_permissions', 'set_only_once', 'allow_on_submit', 'no_copy') %}
+            {% set all_grouped = g_identity + g_vis + g_cond + g_perm %}
+            {% for group_label, group_fields in [
+              ('01 · Identity & Storage', g_identity),
+              ('02 · Visibility & Layout', g_vis),
+              ('03 · Conditions & Dynamic Rules', g_cond),
+              ('04 · Permissions & Masking', g_perm),
+              ('05 · List, Search & Other', ())
+            ] %}
+            <details class="gx-df-group"{% if loop.index <= 2 %} open{% endif %}>
+              <summary>{{ group_label }}</summary>
+              <div class="gx-df-group-grid">
+                {% for child_field in child.fields if not child_field.hidden and not child_field.is_system and child_field.category != 'layout' and child_field.fieldname not in ('id', 'name') %}
+                  {% if (group_fields and child_field.fieldname in group_fields) or (not group_fields and child_field.fieldname not in all_grouped) %}
+                  <div class="min-w-0"><label class="gx-df-label" for="builder-detail-{{ child_field.fieldname }}-{{ row_index }}">{{ child_field.label }}</label>{{ field_control(child_field, row.get(child_field.fieldname), field.fieldname ~ '[' ~ row_index ~ '][' ~ child_field.fieldname ~ ']', editable, child.name, 'builder-detail-' ~ child_field.fieldname ~ '-' ~ row_index) }}</div>
+                  {% endif %}
+                {% endfor %}
+              </div>
+            </details>
+            {% endfor %}
             </div>
           </div>
         </td>

@@ -264,6 +264,12 @@
       if (!button) return;
       const body = grid.querySelector("[data-grid-body]");
       const row = button.closest("[data-child-row]");
+      if (button.matches("[data-expand-row]")) {
+        if (!row) return;
+        const expanded = row.classList.toggle("is-row-expanded");
+        button.textContent = expanded ? "✓ Done" : "✎ Edit";
+        return;
+      }
       if (button.matches("[data-open-field-detail]")) {
         grid.querySelectorAll("[data-field-detail]").forEach((panel) => panel.classList.add("hidden"));
         const panel = row?.querySelector("[data-field-detail]");
