@@ -155,13 +155,13 @@ BUILDER_TABS: list[dict] = [
     },
     {
         "key": "web_view",
-        "label": "Web View",
+        "label": "Views",
         "sections": [],
         "grids": ["views"],
     },
     {
         "key": "connections",
-        "label": "Connections",
+        "label": "Storage & Schema",
         "sections": [
             {
                 "key": "storage",
