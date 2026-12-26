@@ -145,8 +145,8 @@ def test_kernel_v6_upgrade_backfills_envelope_and_is_idempotent(site_config, con
     assert str(row["parent_id"]) == doctype_id
     assert row["parent_doctype"] == "DocType"
     assert row["parent_field"] == "fields"
-    assert migrate_kernel(conn, site_name=site_config.site_name) == 10
-    assert migrate_kernel(conn, site_name=site_config.site_name) == 10
+    assert migrate_kernel(conn, site_name=site_config.site_name) == 11
+    assert migrate_kernel(conn, site_name=site_config.site_name) == 11
 
 
 def test_kernel_v9_studio_governance_tables(site_config, conn):
@@ -331,8 +331,8 @@ def test_kernel_v7_backfills_existing_operation_history(site_config, conn):
         ("legacy-migration",),
     ).fetchone()
     assert str(linked["operation_id"]) == operation_id
-    assert migrate_kernel(conn, site_name=site_config.site_name) == 10
-    assert migrate_kernel(conn, site_name=site_config.site_name) == 10
+    assert migrate_kernel(conn, site_name=site_config.site_name) == 11
+    assert migrate_kernel(conn, site_name=site_config.site_name) == 11
 
 
 def test_bootstrap_syncs_changed_package_metadata(site_config, conn, monkeypatch):

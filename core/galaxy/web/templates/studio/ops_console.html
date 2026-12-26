@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Ops, Audit & Sessions - Galaxy Studio{% endblock %}
+{% block body_class %}studio-page{% endblock %}
+{% block main_class %}max-w-[1600px]!{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/">Home</a><span aria-hidden="true">/</span>
+  <span aria-current="page">Ops, Audit &amp; Sessions</span>
+</nav>
+
+<header class="studio-head">
+  <div class="studio-identity">
+    <span class="studio-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 12h4l3-7 4 14 2-7h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    <div>
+      <div class="studio-kicker"><span>Galaxy Core v11</span><span aria-hidden="true">·</span><span>Runtime Governance</span></div>
+      <h1>Sessions, Audit Chain, Outbox &amp; Jobs</h1>
+      <p>Revocable server-side sessions (<code>__Session</code>), SHA-256 hash-chained audit trail (<code>__Audit Log</code>), transactional outbox (<code>__Event Outbox</code>), and persistent job queue (<code>__Job</code>).</p>
+    </div>
+  </div>
+  <div class="studio-head-actions">
+    <span class="pm-status-pill" data-ops-status>Ready</span>
+    <button type="button" class="btn" data-ops-verify>Verify Audit Chain</button>
+  </div>
+</header>
+
+<section class="studio-metrics" aria-label="Runtime summary">
+  <div><span class="metric-icon metric-indigo" aria-hidden="true">S</span><span><small>Active Sessions</small><strong data-ops-stat-sessions>0</strong></span></div>
+  <div><span class="metric-icon metric-cyan" aria-hidden="true">A</span><span><small>Audit Entries</small><strong data-ops-stat-audit>0</strong></span></div>
+  <div><span class="metric-icon metric-violet" aria-hidden="true">E</span><span><small>Outbox Events</small><strong data-ops-stat-events>0</strong></span></div>
+  <div><span class="metric-icon metric-emerald" aria-hidden="true">J</span><span><small>Jobs</small><strong data-ops-stat-jobs>0</strong></span></div>
+</section>
+
+<section class="pm-panel" data-ops-console data-csrf-token="{{ csrf_token }}">
+  <div class="up-tabs" role="tablist">
+    <button type="button" class="up-tab is-active" data-ops-tab="sessions">Sessions (01)</button>
+    <button type="button" class="up-tab" data-ops-tab="audit">Audit Chain (02)</button>
+    <button type="button" class="up-tab" data-ops-tab="events">Outbox Events (03a)</button>
+    <button type="button" class="up-tab" data-ops-tab="jobs">Background Jobs (03b)</button>
+  </div>
+
+  <div data-ops-panel="sessions">
+    <div class="pm-table-wrap">
+      <table class="pm-table">
+        <thead><tr><th>User</th><th>IP</th><th>Last Seen</th><th>Expires</th><th>Action</th></tr></thead>
+        <tbody data-ops-sessions-body></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div data-ops-panel="audit" hidden>
+    <div class="pm-toolbar">
+      <span class="pm-lvl-pill" data-ops-chain-result>Click "Verify Audit Chain" to validate SHA-256 links.</span>
+      <button type="button" class="btn btn-secondary" data-ops-reload>Refresh</button>
+    </div>
+    <div class="pm-table-wrap">
+      <table class="pm-table">
+        <thead><tr><th>#</th><th>Actor</th><th>Action</th><th>DocType</th><th>Entry Hash</th><th>Prev Hash</th><th>Time</th></tr></thead>
+        <tbody data-ops-audit-body></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div data-ops-panel="events" hidden>
+    <div class="pm-table-wrap">
+      <table class="pm-table">
+        <thead><tr><th>Type</th><th>Aggregate</th><th>Actor</th><th>Status</th><th>Attempts</th><th>Created</th></tr></thead>
+        <tbody data-ops-events-body></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div data-ops-panel="jobs" hidden>
+    <div class="pm-table-wrap">
+      <table class="pm-table">
+        <thead><tr><th>Job Type</th><th>Idempotency Key</th><th>Actor</th><th>Status</th><th>Attempts</th><th>Created</th></tr></thead>
+        <tbody data-ops-jobs-body></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="/static/ops-console.js?v={{ asset_version }}" defer></script>
+{% endblock %}
