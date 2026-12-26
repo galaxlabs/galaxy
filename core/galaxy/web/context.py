@@ -13,6 +13,7 @@ from galaxy.config import SiteConfig, SiteIdentity, canonical_hostname
 from galaxy.database import connect_site
 
 SESSION_KEY = "galaxy_user"
+SESSION_TOKEN_KEY = "galaxy_session_token"
 
 
 @dataclass(frozen=True)
@@ -114,8 +115,29 @@ def db_conn(cfg: SiteConfig) -> psycopg.Connection:
 
 
 def get_session_user(request) -> str | None:
-    """Username from the session, or None."""
-    return request.session.get(SESSION_KEY)
+    """Username from the session, enforcing server-side revocation when a token is bound."""
+    user = request.session.get(SESSION_KEY)
+    if not user:
+        return None
+    token = request.session.get(SESSION_TOKEN_KEY)
+    if not token:
+        return user
+    cfg = getattr(getattr(request, "app", None), "state", None)
+    cfg = getattr(cfg, "cfg", None)
+    if cfg is None:
+        return user
+    conn = connect_site(cfg)
+    try:
+        from galaxy.core.runtime_services import SessionService
+
+        row = SessionService(conn).validate(token)
+        if not row or row.get("user_name") != user:
+            request.session.pop(SESSION_KEY, None)
+            request.session.pop(SESSION_TOKEN_KEY, None)
+            return None
+        return user
+    finally:
+        conn.close()
 
 
 def hash_password(password: str) -> str:

@@ -82,8 +82,10 @@ def test_kernel_v11_services_and_ops_console(site_config):
         data = client.get("/api/v1/studio/ops")
         assert data.status_code == 200
         payload = data.json()["data"]
-        assert len(payload["audit"]) == 2
-        assert len(payload["events"]) == 1
+        assert len(payload["audit"]) == 3
+        assert any(a["action"] == "auth.login" for a in payload["audit"])
+        assert len(payload["events"]) == 2
+        assert any(e["event_type"] == "auth.login" for e in payload["events"])
         assert len(payload["jobs"]) == 1
 
         # API verify_chain detects the tampered row

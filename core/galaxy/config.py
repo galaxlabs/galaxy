@@ -40,6 +40,33 @@ KNOWN_DB_TYPES = frozenset({"postgresql", "mariadb"})
 SUPPORTED_DB_TYPES = frozenset({"postgresql"})
 DB_DEFAULT_PORTS = {"postgresql": 5432, "mariadb": 3306}
 SUPPORTED_TENANCY_MODES = frozenset({"database_per_site"})
+SITE_SUBDIRS = (
+    "private/backups",
+    "private/files",
+    "public/files",
+    "logs",
+    "locks",
+)
+PRIVATE_SITE_SUBDIRS = frozenset({"private", "private/backups", "private/files", "locks"})
+
+
+def _chmod_best_effort(path: Path, mode: int) -> None:
+    if os.name == "nt":
+        return
+    try:
+        os.chmod(path, mode)
+    except OSError:
+        pass
+
+
+def ensure_site_dirs(site_root: Path) -> None:
+    """Create Frappe-proven per-site workspace folders with restrictive permissions."""
+    site_root.mkdir(parents=True, exist_ok=True)
+    for rel in SITE_SUBDIRS:
+        target = site_root / rel
+        target.mkdir(parents=True, exist_ok=True)
+    for rel in PRIVATE_SITE_SUBDIRS:
+        _chmod_best_effort(site_root / rel, 0o700)
 
 
 def canonical_site_key(value: str) -> str:
@@ -293,6 +320,7 @@ class SiteConfig:
                 os.fsync(handle.fileno())
                 temp_path = Path(handle.name)
             os.replace(temp_path, self.path)
+            _chmod_best_effort(self.path, 0o600)
         finally:
             if temp_path is not None and temp_path.exists():
                 temp_path.unlink()
@@ -385,6 +413,7 @@ def create_site_config(
             "allow_server_scripts": False,
         },
     )
+    ensure_site_dirs(cfg.path.parent)
     cfg.write()
     return cfg
 
@@ -483,4 +512,5 @@ def ensure_site_secret(cfg: SiteConfig, *, env: dict | None = None) -> str:
         value = secrets.token_urlsafe(32)
         secret_file.parent.mkdir(parents=True, exist_ok=True)
         secret_file.write_text(value, encoding="utf-8")
+        _chmod_best_effort(secret_file, 0o600)
         return value

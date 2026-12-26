@@ -15,7 +15,7 @@ from galaxy.bootstrap.kernel import (
     kernel_status,
     migrate_kernel,
 )
-from galaxy.config import SiteConfig
+from galaxy.config import SiteConfig, ensure_site_dirs
 from galaxy.core.loader import install_core_metadata, metadata_hash
 from galaxy.database import (
     advisory_lock,
@@ -54,6 +54,7 @@ def bootstrap_site(cfg: SiteConfig) -> BootstrapResult:
         load remaining Core metadata → compile → seed → fixtures later
     """
     result = BootstrapResult(ok=False, site=cfg.site_name)
+    ensure_site_dirs(cfg.path.parent)
     conn = connect_site(cfg)
     try:
         # Section 30: advisory lock so a second bootstrap conflicts cleanly.

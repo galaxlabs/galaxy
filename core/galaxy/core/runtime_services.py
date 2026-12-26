@@ -90,6 +90,15 @@ class SessionService:
         self._conn.commit()
         return cur is not None
 
+    def revoke_user_sessions(self, user_name: str) -> int:
+        rows = self._conn.execute(
+            'UPDATE "__Session" SET revoked_at = now() '
+            'WHERE user_name = %s AND revoked_at IS NULL RETURNING id',
+            (user_name,),
+        ).fetchall()
+        self._conn.commit()
+        return len(rows)
+
     def list_active(self, limit: int = 50) -> list[dict[str, Any]]:
         rows = self._conn.execute(
             'SELECT id::text AS id, user_name, ip_address, user_agent, '
@@ -142,6 +151,11 @@ class AuditService:
         payload: dict[str, Any] | None = None,
         commit: bool = True,
     ) -> dict[str, Any]:
+        # Serialize hash-chain head reads per site so concurrent appends never fork.
+        self._conn.execute(
+            "SELECT pg_advisory_xact_lock(hashtext(%s))",
+            (f"galaxy_audit:{self._site_key}",),
+        )
         last = self._conn.execute(
             'SELECT entry_hash FROM "__Audit Log" '
             'WHERE site_key = %s ORDER BY id DESC LIMIT 1',
