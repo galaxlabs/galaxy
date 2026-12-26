@@ -24,7 +24,7 @@
 ## 2. تین نئی پرائیویٹ GitHub ریپوز بنائیں اور پش کیں ✅
 1. **`galaxlabs/galaxy-framework`** — https://github.com/galaxlabs/galaxy-framework
    - **صاف لوکل فولڈر:** `E:\Projects\galaxy-framework-clean` (247 فائلیں، 1.91 MB؛ `archive/`، `references/`، `services/`، `.zip`، `servers.local.md` سب نکال دیے گئے)
-   - **کمٹس:** `1688785` (صاف V1 بیس لائن)، `3ed99d0` (`docs/memory/` میں `AGENT_START_HERE.md` + یادداشتیں + انوینٹری + ماسٹر پلان)، `a6c38ba` (`core/pyproject.toml` میں `pydantic`, `python-multipart`, `httpx` شامل)، `234de38` (`session-status-2026-12-26.md`)، **`03d4c18`** (یہ مکمل ہینڈ آف دستاویز)۔
+   - **کمٹس:** `1688785` (صاف V1 بیس لائن)، `3ed99d0` (`docs/memory/` میں `AGENT_START_HERE.md` + یادداشتیں + انوینٹری + ماسٹر پلان)، `a6c38ba` (`core/pyproject.toml` میں `pydantic`, `python-multipart`, `httpx` شامل)، `234de38` (`session-status-2026-12-26.md`)، `03d4c18` (مکمل ہینڈ آف دستاویز)، **`fd33c60`** (6 درستگیاں لاگو)۔
    - **باقی تصدیق:** `pyproject.toml` فکس کے بعد نئے صاف فولڈر `E:\Projects\galaxy-framework-clean\core` میں `pytest` بیس لائن ابھی دوبارہ نہیں چلائی گئی۔
    - *(پرانا `E:\Projects\galaxy-framework\` حذف نہیں کیا گیا — صرف ریفرنس/آرکائیو ہے۔)*
 2. **`galaxlabs/platform-engine`** — https://github.com/galaxlabs/platform-engine
@@ -65,9 +65,13 @@
 1. **مکتبہ علمیہ / عالمی ڈیجیٹل درسگاہ (`E:\Projects\Maktaba Ilmia\`):**
    - **تضاد کی تصدیق درکار:** پرانی `STATUS_CHECKLIST_FRAPPE.md` کے حصہ 1 میں ابھی تک پرانا `HOLD` نوٹ درج ہے (*"پہلے Digital Books Place مکمل ہوگا"*) — نئی ہدایت (26 دسمبر 2026) کے مطابق کام شروع کرنے سے پہلے اسے باضابطہ اپ ڈیٹ کر دیں۔
    - **پہلے مرحلے کا دائرہ:** کیا **نحو (3–5 کتب)** سے شروع کریں (پرانی چیک لسٹ کے مطابق)، یا **2–3 فیکلٹیز** سے (نئے `MASTER_PLAN.md` کے مطابق)؟
+   - **باقی کھلے عملی سوالات (`STATUS_CHECKLIST_FRAPPE.md` حصہ 5):** Qdrant کی منظوری، جوابات و 30 سوالات جانچنے والا عالم، AI فراہم کنندہ اور ماہانہ خرچ کی حد، اور Firebase پروجیکٹ (نیا یا Digital Books Place والا)۔
    - تجویز کردہ آرکیٹیکچر: **Hybrid راستہ** (Frappe + `turath_library` بنیاد + الگ صاف Python AI/RAG/Qdrant سروس)۔
 2. **`galaxy-framework-clean` (`galaxlabs/galaxy-framework`):**
    - `pyproject.toml` درست ہو چکا (`a6c38ba`)؛ اگلا کام `platform-engine` کی صلاحیتیں (`sessions` → `audit` → `events` → `jobs` → `registry`) V1 اصولوں کے پیچھے ضم کرنا ہے۔
 3. **`galaxydigilabs.com` (اختیاری بہتری):**
    - باقی صفحات کا اردو/عربی ترجمہ، `gop/api.py` کی پرانی ڈپلیکیٹ `get_public_products` (لائن 571) صاف کرنا، `Brand Settings` کا `tagline` سیٹ کرنا، `founder@galaxydigilabs.com` کی تصدیق (`lib/site.ts` میں `verified: false` ہے)، اور حقیقی پروڈکٹ اسکرین شاٹس شامل کرنا۔
-4. **بڑی غیر کمٹ شدہ ریپوز (صفائی باقی):** VPS پر `gop` (516 dirty، بشمول حالیہ `Brand Settings` فکس)، `erpmax` (115 dirty)؛ لوکل پر `book-marketplace-platform` (190 dirty)۔
+4. **بڑی غیر کمٹ شدہ ریپوز اور غیر محفوظ پروجیکٹس (صفائی باقی):**
+   - **Dirty ریپوز:** VPS پر `gop` (516 dirty، بشمول حالیہ `Brand Settings` فکس)، `erpmax` (115 dirty)؛ لوکل پر `book-marketplace-platform` (190 dirty)۔
+   - **بغیر `.git` پروجیکٹس:** لوکل پر `door-app`، `chatsphere`؛ VPS پر `door_app`، `book_market`، `galaxy_website`، اور `open_guide_hub` (GitHub پر `galaxlabs/ogh` اور `galaxlabs/gop` الگ موجود ہیں)۔
+   - **VPS پر `.git` ہے مگر remote نہیں:** `digital_library`، `galaxy`، `ftms`، `sofa_galaxy`، `solvix`، `tpms`۔

@@ -2,7 +2,8 @@
 
 **Last updated:** 2026-12-26  
 **Single clean codebase:** This repository (`galaxlabs/galaxy-framework`).  
-**Old reference folder (do NOT edit or push):** `E:\Projects\galaxy-framework\` (kept locally as archive/reference only).
+**Old reference folder (do NOT edit or push):** `E:\Projects\galaxy-framework\` (kept locally as archive/reference only).  
+**Latest session handoff:** See `docs/memory/SESSION_HANDOFF_2026-12-26.md` and `docs/memory/session-status-2026-12-26.md` for full cross-project context and pending decisions.
 
 ## 1. Repository Map (All Verified 2026-12-26)
 
