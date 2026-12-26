@@ -29,11 +29,22 @@
     const isChild = checked("is_child");
     const isSingle = checked("is_single");
     const isVirtual = checked("is_virtual");
+    const titleField = (form.elements.title_field?.value || "").trim() || null;
+    const initialFields = titleField
+      ? [{
+          fieldname: titleField,
+          label: titleField.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+          fieldtype: "Data",
+          required: true,
+          in_list_view: true,
+        }]
+      : [];
     const definition = {
       name: form.elements.name.value.trim(),
       label: form.elements.name.value.trim(),
       application: application.value,
       module: module.value,
+      title_field: titleField,
       kind: isVirtual ? "virtual" : (isChild ? "child" : "master"),
       storage_mode: isVirtual ? "virtual" : (isSingle ? "single" : "table"),
       is_child: isChild,
@@ -42,8 +53,10 @@
       is_submittable: checked("is_submittable"),
       track_changes: checked("track_changes"),
       quick_entry: checked("quick_entry"),
-      fields: [],
-      permissions: [],
+      fields: initialFields,
+      permissions: [
+        { role: "System Manager", permission_level: 0, read: true, write: true, create: true, delete: true },
+      ],
     };
     try {
       const response = await fetch("/api/v1/studio/doctypes/drafts", {

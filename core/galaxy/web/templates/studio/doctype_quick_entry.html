@@ -9,8 +9,9 @@
   <form data-doctype-quick-entry data-csrf-token="{{ csrf_token }}">
     <div class="quick-entry-grid">
       <label><span>Name <b>*</b></span><input name="name" required maxlength="140" autocomplete="off" autofocus><small>The permanent metadata identity, for example Sales Order.</small></label>
-      <label><span>Application <b>*</b></span><select name="application" required>{% for app in applications %}<option value="{{ app.name }}"{% if app.name == 'Galaxy Core' %} selected{% endif %}>{{ app.label or app.name }}</option>{% endfor %}</select></label>
+      <label><span>Application <b>*</b></span><select name="application" required>{% for app in applications %}<option value="{{ app.name }}"{% if app.name == 'Galaxy Core' %} selected{% endif %}>{{ app.label or app.name }}</option>{% endfor %}</select><small><a href="/studio/apps" class="text-indigo-600 font-semibold hover:underline">+ Create a new App or Module first</a></small></label>
       <label><span>Module <b>*</b></span><select name="module" required>{% for module in modules %}<option value="{{ module.name }}" data-application="{{ module.application }}"{% if module.name == 'Core' %} selected{% endif %}>{{ module.label or module.name }}</option>{% endfor %}</select></label>
+      <label><span>Title Field</span><input name="title_field" maxlength="63" placeholder="e.g. title or book_title" autocomplete="off"><small>Optional. Displays this field in headings instead of a random UUID.</small></label>
     </div>
     <fieldset class="quick-entry-options"><legend>DocType features</legend>
       <label><input type="checkbox" name="is_submittable"><span><strong>Submittable</strong><small>Uses draft, submitted, and cancelled states.</small></span></label>

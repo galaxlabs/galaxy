@@ -54,6 +54,12 @@ def create_app(cfg: SiteConfig, *, secret_key: str = "dev-secret") -> Starlette:
         Route("/api/v1/records/{doctype}/{docname}", desk.record_json,
               methods=["GET"]),
         # --- Studio / metadata authoring projection -----------------------
+        Route("/studio/apps", studio.apps_modules_page,
+              methods=["GET"]),
+        Route("/api/v1/studio/apps", studio.apps_modules_json,
+              methods=["GET"]),
+        Route("/api/v1/studio/apps", studio.mutate_apps_modules,
+              methods=["POST"]),
         Route("/studio/doctypes/new", studio.new_doctype_builder_page,
               methods=["GET"]),
         Route("/studio/doctypes/drafts/{draft_id}",

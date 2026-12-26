@@ -1568,3 +1568,144 @@ async def mutate_parts_registry(request: Request):
         return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
     finally:
         conn.close()
+
+
+# --- Apps & Modules Console (/studio/apps) ---------------------------------
+
+
+def apps_modules_page(request: Request):
+    denied = _guard_admin(request)
+    if denied:
+        return denied
+    conn = connect_site(request.app.state.cfg)
+    try:
+        apps = [dict(r) for r in conn.execute(
+            'SELECT name, app_name, label, version, publisher, is_core, enabled '
+            'FROM "__Application" ORDER BY is_core DESC, label'
+        ).fetchall()]
+        modules = [dict(r) for r in conn.execute(
+            'SELECT name, module_name, label, application, is_core, enabled '
+            'FROM "__Module Def" ORDER BY application, sequence, label'
+        ).fetchall()]
+    finally:
+        conn.close()
+    return render("studio/apps_modules.html", {
+        "user": get_session_user(request),
+        "site": request.app.state.cfg.identity.site_key,
+        "csrf_token": _csrf_token(request),
+        "apps": apps,
+        "modules": modules,
+    })
+
+
+def apps_modules_json(request: Request):
+    denied = _guard_admin(request)
+    if denied:
+        return denied
+    conn = connect_site(request.app.state.cfg)
+    try:
+        apps = [dict(r) for r in conn.execute(
+            'SELECT name, app_name, label, version, publisher, is_core, enabled '
+            'FROM "__Application" ORDER BY is_core DESC, label'
+        ).fetchall()]
+        modules = [dict(r) for r in conn.execute(
+            'SELECT name, module_name, label, application, is_core, enabled '
+            'FROM "__Module Def" ORDER BY application, sequence, label'
+        ).fetchall()]
+        return _success(request, {"applications": apps, "modules": modules})
+    finally:
+        conn.close()
+
+
+async def mutate_apps_modules(request: Request):
+    import re
+    import uuid
+    from galaxy.core.runtime_services import AuditService
+
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+    action = body.get("action")
+    site_key = request.app.state.cfg.identity.site_key
+    conn = connect_site(request.app.state.cfg)
+    try:
+        if action == "create_app":
+            label = str(body.get("label") or "").strip()
+            raw_slug = str(body.get("app_name") or label).strip().lower()
+            app_name = re.sub(r"[^a-z0-9]+", "_", raw_slug).strip("_")
+            name = str(body.get("name") or label).strip()
+            version = str(body.get("version") or "0.1.0").strip()
+            publisher = str(body.get("publisher") or "").strip() or None
+            description = str(body.get("description") or "").strip() or None
+            if not name or not app_name:
+                return _error(request, 400, "INVALID_INPUT", "App label/name is required.")
+            existing = conn.execute(
+                'SELECT 1 FROM "__Application" WHERE name = %s OR app_name = %s',
+                (name, app_name),
+            ).fetchone()
+            if existing:
+                return _error(request, 409, "CONFLICT", f"Application '{name}' already exists.")
+            conn.execute(
+                'INSERT INTO "__Application" '
+                '(id, name, app_name, label, version, publisher, description, '
+                'source_type, is_core, enabled, installed, installed_version, owner) '
+                'VALUES (%s, %s, %s, %s, %s, %s, %s, %s, FALSE, TRUE, TRUE, %s, %s)',
+                (str(uuid.uuid4()), name, app_name, label or name, version,
+                 publisher, description, "site", version, principal),
+            )
+            default_mod = label or name
+            conn.execute(
+                'INSERT INTO "__Module Def" '
+                '(id, name, module_name, label, application, is_core, hidden, enabled, owner) '
+                'VALUES (%s, %s, %s, %s, %s, FALSE, FALSE, TRUE, %s) '
+                'ON CONFLICT (name, application) DO NOTHING',
+                (str(uuid.uuid4()), default_mod, default_mod, default_mod, name, principal),
+            )
+            AuditService(conn, site_key=site_key).append(
+                actor=principal, action="studio.app_create", doctype="__Application",
+                docname=name, payload={"app_name": app_name, "version": version}, commit=False,
+            )
+            conn.commit()
+            return _success(request, {"name": name, "app_name": app_name, "default_module": default_mod}, status_code=201)
+
+        if action == "create_module":
+            module_name = str(body.get("module_name") or "").strip()
+            application = str(body.get("application") or "").strip()
+            label = str(body.get("label") or module_name).strip()
+            description = str(body.get("description") or "").strip() or None
+            if not module_name or not application:
+                return _error(request, 400, "INVALID_INPUT", "Module name and application are required.")
+            app_row = conn.execute(
+                'SELECT name FROM "__Application" WHERE name = %s AND enabled = TRUE',
+                (application,),
+            ).fetchone()
+            if not app_row:
+                return _error(request, 404, "NOT_FOUND", f"Application '{application}' not found.")
+            existing = conn.execute(
+                'SELECT 1 FROM "__Module Def" WHERE name = %s AND application = %s',
+                (module_name, application),
+            ).fetchone()
+            if existing:
+                return _error(request, 409, "CONFLICT", f"Module '{module_name}' already exists in '{application}'.")
+            conn.execute(
+                'INSERT INTO "__Module Def" '
+                '(id, name, module_name, label, application, description, is_core, hidden, enabled, owner) '
+                'VALUES (%s, %s, %s, %s, %s, %s, FALSE, FALSE, TRUE, %s)',
+                (str(uuid.uuid4()), module_name, module_name, label, application, description, principal),
+            )
+            AuditService(conn, site_key=site_key).append(
+                actor=principal, action="studio.module_create", doctype="__Module Def",
+                docname=module_name, payload={"application": application}, commit=False,
+            )
+            conn.commit()
+            return _success(request, {"name": module_name, "application": application}, status_code=201)
+
+        return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()

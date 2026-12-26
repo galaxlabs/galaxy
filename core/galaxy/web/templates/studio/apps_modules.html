@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Apps & Modules - Galaxy Studio{% endblock %}
+{% block body_class %}studio-page{% endblock %}
+{% block main_class %}max-w-6xl!{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Apps &amp; Modules</span></nav>
+
+<header class="studio-head">
+  <div class="studio-identity">
+    <span class="studio-mark" aria-hidden="true">⊞</span>
+    <div>
+      <div class="studio-kicker"><span>Galaxy Studio</span><span aria-hidden="true">·</span><span>App-first Architecture</span></div>
+      <h1>Apps &amp; Modules</h1>
+      <p>Create your application and modules first, then add DocTypes inside them — keeping Galaxy Core clean.</p>
+    </div>
+  </div>
+  <div class="studio-head-actions">
+    <a class="btn" href="/studio/doctypes/new">+ New DocType</a>
+  </div>
+</header>
+
+<div class="grid gap-6 md:grid-cols-2" data-apps-console data-csrf-token="{{ csrf_token }}">
+  <section class="pm-panel">
+    <h2 class="text-base font-bold text-slate-900 mb-3">Create New App</h2>
+    <form data-create-app class="grid gap-3">
+      <label class="vfb-prop">App Name / Label *<input name="label" required placeholder="e.g. Maktaba Ilmia"></label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="vfb-prop">Version<input name="version" value="0.1.0"></label>
+        <label class="vfb-prop">Publisher<input name="publisher" placeholder="GalaxyLab"></label>
+      </div>
+      <label class="vfb-prop">Description<input name="description" placeholder="Short purpose of this app"></label>
+      <button type="submit" class="btn">Create App</button>
+      <p class="text-xs text-slate-500">Automatically creates a matching default Module so you can create DocTypes right away.</p>
+    </form>
+  </section>
+
+  <section class="pm-panel">
+    <h2 class="text-base font-bold text-slate-900 mb-3">Create Module</h2>
+    <form data-create-module class="grid gap-3">
+      <label class="vfb-prop">Application *
+        <select name="application" required data-app-select>
+          {% for app in apps %}<option value="{{ app.name }}">{{ app.label or app.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="vfb-prop">Module Name *<input name="module_name" required placeholder="e.g. Catalog"></label>
+      <label class="vfb-prop">Description<input name="description" placeholder="Optional module description"></label>
+      <button type="submit" class="btn btn-secondary">Add Module</button>
+    </form>
+  </section>
+</div>
+
+<p data-apps-status class="mt-4 text-sm font-semibold text-slate-700" role="status" hidden></p>
+
+<section class="pm-panel mt-6">
+  <h2 class="text-base font-bold text-slate-900 mb-3">Applications &amp; Modules</h2>
+  <div class="pm-table-wrap">
+    <table class="pm-table">
+      <thead>
+        <tr>
+          <th class="text-left">Module Name</th>
+          <th class="text-left">Application</th>
+          <th class="text-left">Type</th>
+        </tr>
+      </thead>
+      <tbody data-modules-tbody>
+        {% for m in modules %}
+        <tr>
+          <td><strong>{{ m.label or m.module_name }}</strong></td>
+          <td><span class="pm-role-pill">{{ m.application }}</span></td>
+          <td><span class="pm-lvl-pill">{{ "Core" if m.is_core else "Site" }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="pm-empty">No modules found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/apps-modules.js?v=20261226e" defer></script>{% endblock %}
