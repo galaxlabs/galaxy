@@ -79,7 +79,7 @@
 ---
 
 ## 6. جائزہ میں سامنے آنے والی اضافی کمیاں اور لائیو تصدیق (26 دسمبر 2026)
-- **لائیو تصدیق:** `https://galaxydigilabs.com/` → **`HTTP 200`** (87,309 bytes)؛ `E:\Projects\Maktaba Ilmia\` اور `E:\Projects\Madical platform\` فولڈرز دستاویز کے عین مطابق ہیں۔
+- **لائیو تصدیق:** `https://galaxydigilabs.com/` → **`HTTP 200`** (87,309 bytes)؛ بعد ازاں 6 صفحات (`/`, `/products`, `/work`, `/contact`, `/products/galaxy-engine`, `/products/galaxy-studio`) `HTTP 200` اور `H1=True`، **18 پروجیکٹس (`9×2` گرڈ)**، آفیشل برانڈ لوگو، `Jameel Noori Nastaleeq` / `Almarai` RTL فونٹس، اور `CURRENT_STATUS.md` پش ہو گیا (`galaxlabs/GalaxyDigiLabs`, کمٹ **`673624e`**)۔ *(اضافی تصدیق باقی: `SANHA` کا NDA چیک اور `founder@galaxydigilabs.com` ای میل انکوائری فلو ٹیسٹ۔)*
 - **فکس ضائع ہونے کا خطرہ (`gop/api.py`):** `Brand Settings` / `Brand Product` فکس ابھی uncommitted ہے اور `gop` میں 516 dirty فائلیں ہیں — کسی بھی `git reset`/`checkout` یا اپ ڈیٹ سے یہ لائیو فکس ضائع ہو سکتا ہے۔
 - **مانیٹرنگ اور رول بیک کی کمی:** `galaxy-digilabs-web.service` کے لیے خودکار health alert یا rollback اسکرپٹ ابھی موجود نہیں۔
 - **دستاویزی کمٹ ریف درست کیا گیا:** پہلے `fd33c60` درج تھا، اصل آخری کمٹ `b4c9757` (اور اس اپ ڈیٹ کے بعد نیا کمٹ)۔
