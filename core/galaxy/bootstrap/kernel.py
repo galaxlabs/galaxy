@@ -1019,6 +1019,44 @@ KERNEL_MIGRATIONS: list[tuple[int, str, str]] = [
             ON "__Part Registry" (kind, status);
         """,
     ),
+    (
+        14,
+        "core_uniform_doctypes_and_docfield_parity",
+        """
+        -- 01: Add uniform `name` column + backfill on remaining user-facing Core tables
+        ALTER TABLE "__User Role" ADD COLUMN IF NOT EXISTS name TEXT;
+        UPDATE "__User Role" SET name = user_name || ':' || role_name WHERE name IS NULL;
+
+        ALTER TABLE "__User Permission" ADD COLUMN IF NOT EXISTS name TEXT;
+        UPDATE "__User Permission" SET name = id::text WHERE name IS NULL;
+
+        ALTER TABLE "__Part Registry" ADD COLUMN IF NOT EXISTS name TEXT;
+        UPDATE "__Part Registry" SET name = part_id WHERE name IS NULL;
+
+        ALTER TABLE "__Audit Log" ADD COLUMN IF NOT EXISTS name TEXT;
+        UPDATE "__Audit Log" SET name = event_id::text WHERE name IS NULL;
+
+        ALTER TABLE "__Event Outbox" ADD COLUMN IF NOT EXISTS name TEXT;
+        UPDATE "__Event Outbox" SET name = id::text WHERE name IS NULL;
+
+        ALTER TABLE "__Job" ADD COLUMN IF NOT EXISTS name TEXT;
+        UPDATE "__Job" SET name = id::text WHERE name IS NULL;
+
+        -- 02: Bring __DocField to 56/63 Frappe 16 properties (additive, zero data loss)
+        ALTER TABLE "__DocField"
+            ADD COLUMN IF NOT EXISTS translatable BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS set_only_once BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS no_copy BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS print_hide BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS report_hide BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS in_standard_filter BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS in_global_search BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS bold BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS allow_in_quick_entry BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS allow_bulk_edit BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS link_filters TEXT;
+        """,
+    ),
 ]
 
 
