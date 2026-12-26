@@ -30,7 +30,25 @@
       <input id="doctype-search" type="search" placeholder="Filter by name, module, or application" autocomplete="off" data-list-search>
       <kbd aria-hidden="true">/</kbd>
     </div>
-    <div class="list-toolbar-meta" aria-live="polite"><span data-list-count>{{ doctypes|length }}</span> definitions</div>
+    <div class="list-toolbar-meta gx-list-controls" aria-live="polite">
+      <button type="button" class="gx-toolbar-btn" data-save-filter title="Save current filter">Save filter</button>
+      <details class="gx-col-picker">
+        <summary class="gx-toolbar-btn">Columns</summary>
+        <div class="gx-col-menu">
+          <label><input type="checkbox" data-col-toggle="kind" checked> Kind</label>
+          <label><input type="checkbox" data-col-toggle="application" checked> Application</label>
+          <label><input type="checkbox" data-col-toggle="module" checked> Module</label>
+          <label><input type="checkbox" data-col-toggle="storage" checked> Storage</label>
+          <label><input type="checkbox" data-col-toggle="table" checked> Table</label>
+        </div>
+      </details>
+      <span><span data-list-count>{{ doctypes|length }}</span> definitions</span>
+    </div>
+  </div>
+  <div class="gx-saved-filters" data-saved-filters aria-label="Saved filters"></div>
+  <div class="gx-bulk-bar" data-bulk-bar hidden>
+    <span><strong data-bulk-count>0</strong> selected</span>
+    <button type="button" class="gx-bulk-clear" data-bulk-clear>Clear selection</button>
   </div>
   <div class="list-panel-heading">
     <div><p class="eyebrow">Definitions</p><h2 id="doctype-catalog-title">Document catalog</h2></div>
@@ -38,35 +56,34 @@
   </div>
   <div class="table-wrap list-table-wrap">
     <table class="data-table modern-list-table">
-      <thead><tr><th>Definition</th><th>Kind</th><th>Application</th><th>Module</th><th>Storage</th><th>Table</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <thead><tr><th class="gx-check-col"><input type="checkbox" aria-label="Select all visible rows" data-bulk-select-all></th><th>Definition</th><th data-col-key="kind">Kind</th><th data-col-key="application">Application</th><th data-col-key="module">Module</th><th data-col-key="storage">Storage</th><th data-col-key="table">Table</th><th><span class="sr-only">Actions</span></th></tr></thead>
       <tbody data-list-body>
         {% for dt in doctypes %}
         <tr data-list-row data-search-value="{{ dt.name }} {{ dt.label }} {{ dt.kind }} {{ dt.application }} {{ dt.module }} {{ dt.storage_mode }}">
+          <td class="gx-check-col"><input type="checkbox" aria-label="Select {{ dt.name }}" data-bulk-row-check value="{{ dt.name }}"></td>
           <td>
             <a class="entity-cell" href="/records/{{ dt.name|urlencode }}">
               <span class="entity-mark" aria-hidden="true">{{ dt.name[:1]|upper }}</span>
               <span><strong>{{ dt.label or dt.name }}</strong>{% if dt.label and dt.label != dt.name %}<small>{{ dt.name }}</small>{% endif %}</span>
             </a>
           </td>
-          <td><span class="status-badge status-neutral">{{ dt.kind }}</span></td>
-          <td>{{ dt.application }}</td>
-          <td>{{ dt.module }}</td>
-          <td><span class="storage-value"><span aria-hidden="true"></span>{{ dt.storage_mode }}</span></td>
-          <td><code>{{ dt.table_name }}</code></td>
+          <td data-col-key="kind"><span class="status-badge status-neutral">{{ dt.kind }}</span></td>
+          <td data-col-key="application">{{ dt.application }}</td>
+          <td data-col-key="module">{{ dt.module }}</td>
+          <td data-col-key="storage"><span class="storage-value"><span aria-hidden="true"></span>{{ dt.storage_mode }}</span></td>
+          <td data-col-key="table"><code>{{ dt.table_name }}</code></td>
           <td class="list-actions">
+            <a class="icon-link" href="/studio/doctypes/{{ dt.name|urlencode }}" aria-label="Edit {{ dt.label or dt.name }} in Builder" title="Edit in Builder">◧</a>
             <a class="icon-link" href="/records/{{ dt.name|urlencode }}" aria-label="Browse {{ dt.label or dt.name }} records" title="Browse records">→</a>
-            <a class="icon-link" href="/studio/doctypes/{{ dt.name|urlencode }}" aria-label="Open {{ dt.label or dt.name }} in Builder" title="Open Builder">
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M18 13v6H5V6h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </a>
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="7"><div class="list-empty"><span class="empty-icon" aria-hidden="true">◇</span><strong>No readable DocTypes</strong><span>Definitions available to your account will appear here.</span></div></td></tr>
+        <tr><td colspan="8"><div class="list-empty"><span class="empty-icon" aria-hidden="true">◇</span><strong>No readable DocTypes</strong><span>Definitions available to your account will appear here.</span></div></td></tr>
         {% endfor %}
-        <tr class="list-no-results" data-list-no-results hidden><td colspan="7"><div class="list-empty"><span class="empty-icon" aria-hidden="true">⌕</span><strong>No matching DocTypes</strong><span>Try a different name, module, or application.</span></div></td></tr>
+        <tr class="list-no-results" data-list-no-results hidden><td colspan="8"><div class="list-empty"><span class="empty-icon" aria-hidden="true">⌕</span><strong>No matching DocTypes</strong><span>Try a different name, module, or application.</span></div></td></tr>
       </tbody>
     </table>
   </div>
 </section>
 {% endblock %}
-{% block scripts %}<script src="/static/list-view.js" defer></script><script src="/static/studio-drafts.js" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/list-view.js?v=20261227b" defer></script><script src="/static/studio-drafts.js" defer></script>{% endblock %}
