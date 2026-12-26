@@ -312,6 +312,53 @@
     if (resultWrap) resultWrap.hidden = true;
   });
 
+  // Expose minimal bidirectional sync hook for Visual Form Builder
+  const fieldsGrid = builder.querySelector('[data-child-grid="fields"]');
+  window.GalaxyBuilder = {
+    markDirty,
+    getFieldRows() {
+      if (!fieldsGrid) return [];
+      return Array.from(fieldsGrid.querySelectorAll("[data-grid-body] > [data-child-row]"), (row) => {
+        const item = { _uid: row.dataset.vfbUid || "" };
+        row.querySelectorAll("[data-field]").forEach((control) => {
+          item[control.dataset.field] = rawValue(control);
+        });
+        row.querySelectorAll("[data-child-system]").forEach((control) => {
+          item[control.dataset.childSystem] = control.value;
+        });
+        return item;
+      });
+    },
+    setFieldRows(rows) {
+      if (!fieldsGrid) return;
+      const body = fieldsGrid.querySelector("[data-grid-body]");
+      const template = fieldsGrid.querySelector("template");
+      if (!body || !template) return;
+      body.innerHTML = "";
+      rows.forEach((item) => {
+        body.append(template.content.cloneNode(true));
+        const row = body.lastElementChild;
+        if (item._uid) row.dataset.vfbUid = item._uid;
+        row.querySelectorAll("[data-field]").forEach((control) => {
+          const key = control.dataset.field;
+          if (!(key in item)) return;
+          const val = item[key];
+          if (control.type === "checkbox") {
+            control.checked = Boolean(val);
+          } else {
+            control.value = val == null ? "" : String(val);
+          }
+        });
+        row.querySelectorAll("[data-child-system]").forEach((control) => {
+          const key = control.dataset.childSystem;
+          if (key in item && item[key] != null) control.value = String(item[key]);
+        });
+        refreshRowSummary(row);
+      });
+      reindex(fieldsGrid);
+    },
+  };
+
   document.querySelector("[data-form-outline]")?.addEventListener("click", (event) => {
     const link = event.target.closest('a[href^="#"]');
     if (!link) return;
