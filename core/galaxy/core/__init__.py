@@ -1,0 +1,1 @@
+"""Galaxy Core metadata package."""

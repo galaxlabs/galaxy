@@ -1,0 +1,291 @@
+"""Metadata-driven Galaxy Desk pages."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from starlette.requests import Request
+from starlette.responses import JSONResponse, RedirectResponse
+
+from galaxy.database import connect_site
+from galaxy.document import (
+    DocumentNotFoundError,
+    DocumentPermissionError,
+    DocumentStorageError,
+)
+from galaxy.web.auth import get_session_user
+from galaxy.web.deskdata import DeskData
+from galaxy.web.resource_api import _csrf_token
+from galaxy.web.templating import render
+
+
+def _guard(request: Request):
+    if get_session_user(request) is None:
+        return RedirectResponse("/login", status_code=303)
+    return None
+
+
+def _data(request: Request, conn) -> DeskData:
+    return DeskData(
+        conn, identity=request.app.state.cfg.identity,
+        principal=get_session_user(request) or "",
+    )
+
+
+def _not_found(message: str):
+    return render("desk/not_found.html", {"message": message}, status_code=404)
+
+
+def dashboard(request: Request):
+    redir = _guard(request)
+    if redir:
+        return redir
+    conn = connect_site(request.app.state.cfg)
+    try:
+        data = _data(request, conn)
+        bundles = data.desk_doctype_bundles()
+        stats = {
+            "applications": data.count("Application"),
+            "modules": data.count("Module Def"),
+            "doctypes": data.count("DocType"),
+            "fields": data.count("DocField"),
+            "migrations": data.count("Migration Record"),
+            "users": data.count("User"),
+        }
+        return render("desk/dashboard.html", {
+            "user": get_session_user(request), "stats": stats,
+            "applications": data.applications(),
+            "doctypes": [data.bundle_dict(bundle) for bundle in bundles],
+        })
+    finally:
+        conn.close()
+
+
+def records_list(request: Request):
+    redir = _guard(request)
+    if redir:
+        return redir
+    conn = connect_site(request.app.state.cfg)
+    try:
+        data = _data(request, conn)
+        doctype = request.path_params.get("doctype")
+        if not doctype:
+            drafts = []
+            if get_session_user(request) == "Administrator":
+                drafts = [dict(row) for row in conn.execute(
+                    'SELECT id::text, doctype, revision, status, modified_by, '
+                    'modified_at FROM "__Metadata Draft" '
+                    'WHERE base_metadata_hash = %s AND status NOT IN '
+                    "('activated', 'rejected', 'superseded') "
+                    'ORDER BY modified_at DESC LIMIT 200',
+                    (f"absent:{request.app.state.cfg.identity.fingerprint}",),
+                ).fetchall()]
+            return render("desk/doctypes.html", {
+                "user": get_session_user(request),
+                "csrf_token": _csrf_token(request),
+                "drafts": drafts,
+                "doctypes": [
+                    data.bundle_dict(bundle)
+                    for bundle in data.desk_doctype_bundles()
+                ],
+            })
+        try:
+            bundle = data.doctype_bundle(doctype)
+            if not data.can(bundle, "read"):
+                raise DocumentPermissionError("DocType is not available in Desk")
+            records = data.list_records(bundle)
+        except (KeyError, DocumentNotFoundError, DocumentStorageError):
+            return _not_found(f"DocType {doctype!r} not found")
+        except DocumentPermissionError:
+            return render(
+                "desk/not_found.html", {"message": "You cannot view this DocType."},
+                status_code=403,
+            )
+        visible = [
+            field.to_dict() for field in bundle.fields
+            if field.in_list_view and not field.hidden and not field.is_layout
+            and not field.is_child_table and not field.sensitive
+        ]
+        title_name = bundle.doctype_properties.get("title_field")
+        identity = bundle.field_map.get(title_name) if title_name else None
+        if identity is None or identity.hidden or identity.sensitive or identity.is_layout:
+            identity = bundle.field_map.get("name")
+        fields = [identity.to_dict()] if identity else []
+        fields.extend(field for field in visible if field["fieldname"] not in {
+            item["fieldname"] for item in fields
+        })
+        return render("desk/records.html", {
+            "user": get_session_user(request),
+            "doctype": data.bundle_dict(bundle), "fields": fields,
+            "identity_field": identity.fieldname if identity else "name",
+            "records": records, "capabilities": data.capabilities(bundle),
+        })
+    finally:
+        conn.close()
+
+
+def records_list_client(request: Request):
+    redir = _guard(request)
+    if redir:
+        return redir
+    conn = connect_site(request.app.state.cfg)
+    try:
+        data = _data(request, conn)
+        doctype = request.path_params["doctype"]
+        try:
+            bundle = data.doctype_bundle(doctype)
+            if not data.can(bundle, "read"):
+                raise DocumentPermissionError("DocType is not available in Desk")
+            records = data.list_records(bundle)
+        except (KeyError, DocumentNotFoundError, DocumentStorageError):
+            return _not_found(f"DocType {doctype!r} not found")
+        except DocumentPermissionError:
+            return render(
+                "desk/not_found.html", {"message": "You cannot view this DocType."},
+                status_code=403,
+            )
+        return render("desk/records_client.html", {
+            "user": get_session_user(request),
+            "doctype": doctype,
+            "records": data.jsonable(records),
+        })
+    finally:
+        conn.close()
+
+
+def record_new(request: Request):
+    return _record_page(request, "new")
+
+
+def record_new_client(request: Request):
+    return _record_client_page(request, "new")
+
+
+def record_detail(request: Request):
+    return _record_page(request, "view")
+
+
+def record_detail_client(request: Request):
+    return _record_client_page(request, "view")
+
+
+def record_edit(request: Request):
+    return _record_page(request, "edit")
+
+
+def record_edit_client(request: Request):
+    return _record_client_page(request, "edit")
+
+
+def _record_page(request: Request, mode: str):
+    redir = _guard(request)
+    if redir:
+        return redir
+    conn = connect_site(request.app.state.cfg)
+    try:
+        data = _data(request, conn)
+        doctype = request.path_params["doctype"]
+        try:
+            bundle = data.doctype_bundle(doctype)
+            capabilities = data.capabilities(bundle)
+            required_action = {"new": "create", "edit": "write", "view": "read"}[mode]
+            if not capabilities[required_action]:
+                raise DocumentPermissionError(f"You cannot {required_action} this DocType.")
+            if mode == "new":
+                record = data.new_record(bundle)
+            else:
+                record = data.record(bundle, request.path_params["docname"])
+            child_bundle_map = data.child_bundles(bundle)
+            children = {
+                name: data.bundle_dict(child)
+                for name, child in child_bundle_map.items()
+            }
+            form_context = data.form_context(
+                bundle, record, child_bundle_map
+            )
+        except (KeyError, DocumentNotFoundError, DocumentStorageError):
+            return _not_found(f"{doctype} record not found")
+        except DocumentPermissionError as exc:
+            return render(
+                "desk/not_found.html", {"message": str(exc)}, status_code=403
+            )
+        return render("desk/record_form.html", {
+            "user": get_session_user(request), "mode": mode,
+            "doctype": data.bundle_dict(bundle), "record": record,
+            "child_bundles": children, "capabilities": capabilities,
+            "protected": data.is_protected(bundle),
+            "csrf_token": _csrf_token(request),
+            "form_context": form_context,
+            "form_asset_version": (
+                Path(static_dir(), "desk-form.js").stat().st_mtime_ns
+            ),
+        })
+    finally:
+        conn.close()
+
+
+def _record_client_page(request: Request, mode: str):
+    redir = _guard(request)
+    if redir:
+        return redir
+    conn = connect_site(request.app.state.cfg)
+    try:
+        data = _data(request, conn)
+        doctype = request.path_params["doctype"]
+        docname = request.path_params.get("docname")
+        try:
+            bundle = data.doctype_bundle(doctype)
+            capabilities = data.capabilities(bundle)
+            required_action = {"new": "create", "edit": "write", "view": "read"}[mode]
+            if not capabilities[required_action]:
+                raise DocumentPermissionError(f"You cannot {required_action} this DocType.")
+        except (KeyError, DocumentNotFoundError, DocumentStorageError):
+            return _not_found(f"{doctype} not found")
+        except DocumentPermissionError as exc:
+            return render(
+                "desk/not_found.html", {"message": str(exc)}, status_code=403
+            )
+        return render("desk/record_client.html", {
+            "user": get_session_user(request), "mode": mode,
+            "doctype": doctype, "docname": docname,
+            "csrf_token": _csrf_token(request),
+        })
+    finally:
+        conn.close()
+
+
+def record_json(request: Request):
+    """JSON endpoint for client-side form rendering (Phase 1)."""
+    redir = _guard(request)
+    if redir:
+        return JSONResponse({"error": "unauthenticated"}, status_code=401)
+    conn = connect_site(request.app.state.cfg)
+    try:
+        data = _data(request, conn)
+        doctype = request.path_params["doctype"]
+        docname = request.path_params.get("docname")
+        try:
+            bundle = data.doctype_bundle(doctype)
+            capabilities = data.capabilities(bundle)
+            child_bundle_map = data.child_bundles(bundle)
+            if docname:
+                record = data.record(bundle, docname)
+            else:
+                record = data.new_record(bundle)
+            form_context = data.form_context(bundle, record, child_bundle_map)
+            return JSONResponse(data.jsonable({
+                "meta": form_context["meta"],
+                "doc": form_context["doc"],
+                "child_meta": form_context["child_meta"],
+                "capabilities": capabilities,
+            }))
+        except (KeyError, DocumentNotFoundError, DocumentStorageError):
+            return JSONResponse({"error": "not found"}, status_code=404)
+        except DocumentPermissionError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=403)
+    finally:
+        conn.close()
+
+
+def static_dir() -> str:
+    return str(Path(__file__).resolve().parent.parent / "static")

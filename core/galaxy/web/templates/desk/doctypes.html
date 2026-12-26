@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}DocTypes - Galaxy{% endblock %}
+{% block body_class %}list-page{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Records</span>
+</nav>
+<header class="list-page-head">
+  <div>
+    <p class="eyebrow">Metadata catalog</p>
+    <h1>DocTypes</h1>
+    <p>Browse the readable document definitions available in this workspace.</p>
+  </div>
+  <div class="list-head-actions"><div class="list-head-meta"><strong>{{ doctypes|length }}</strong><span>Available definitions</span></div><a class="btn" href="/studio/doctypes/new">New DocType</a></div>
+</header>
+
+{% if drafts %}<section class="panel list-panel draft-catalog" aria-labelledby="draft-catalog-title" data-draft-catalog data-csrf-token="{{ csrf_token }}">
+  <div class="list-panel-heading"><div><p class="eyebrow">Studio workspace</p><h2 id="draft-catalog-title">Unactivated drafts</h2></div><span class="list-scope"><span aria-hidden="true"></span>{{ drafts|length }} pending</span></div>
+  <p class="draft-catalog-copy">Drafts are not available in Records until migration preview and activation succeed.</p>
+  <div class="table-wrap list-table-wrap"><table class="data-table modern-list-table"><thead><tr><th>Definition</th><th>Revision</th><th>Status</th><th>Modified</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
+    {% for draft in drafts %}<tr data-draft-row="{{ draft.id }}"><td><a class="entity-cell" href="/studio/doctypes/drafts/{{ draft.id }}"><span class="entity-mark" aria-hidden="true">{{ draft.doctype[:1]|upper }}</span><span><strong>{{ draft.doctype }}</strong><small>Not activated</small></span></a></td><td>#{{ draft.revision }}</td><td><span class="status-badge status-neutral">{{ draft.status }}</span></td><td><span class="draft-date">{{ draft.modified_at }}</span><small class="draft-by">{{ draft.modified_by }}</small></td><td class="list-actions"><a class="icon-link" href="/studio/doctypes/drafts/{{ draft.id }}" title="Resume draft">→</a><button class="icon-link danger" type="button" data-delete-draft="{{ draft.id }}" data-draft-name="{{ draft.doctype }}" title="Delete draft">×</button></td></tr>{% endfor %}
+  </tbody></table></div>
+</section>{% endif %}
+
+<section class="panel list-panel" aria-labelledby="doctype-catalog-title" data-list-view>
+  <div class="list-toolbar">
+    <div class="list-search">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <label class="sr-only" for="doctype-search">Filter DocTypes</label>
+      <input id="doctype-search" type="search" placeholder="Filter by name, module, or application" autocomplete="off" data-list-search>
+      <kbd aria-hidden="true">/</kbd>
+    </div>
+    <div class="list-toolbar-meta" aria-live="polite"><span data-list-count>{{ doctypes|length }}</span> definitions</div>
+  </div>
+  <div class="list-panel-heading">
+    <div><p class="eyebrow">Definitions</p><h2 id="doctype-catalog-title">Document catalog</h2></div>
+    <span class="list-scope"><span aria-hidden="true"></span> Readable in Desk</span>
+  </div>
+  <div class="table-wrap list-table-wrap">
+    <table class="data-table modern-list-table">
+      <thead><tr><th>Definition</th><th>Kind</th><th>Application</th><th>Module</th><th>Storage</th><th>Table</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody data-list-body>
+        {% for dt in doctypes %}
+        <tr data-list-row data-search-value="{{ dt.name }} {{ dt.label }} {{ dt.kind }} {{ dt.application }} {{ dt.module }} {{ dt.storage_mode }}">
+          <td>
+            <a class="entity-cell" href="/records/{{ dt.name|urlencode }}">
+              <span class="entity-mark" aria-hidden="true">{{ dt.name[:1]|upper }}</span>
+              <span><strong>{{ dt.label or dt.name }}</strong>{% if dt.label and dt.label != dt.name %}<small>{{ dt.name }}</small>{% endif %}</span>
+            </a>
+          </td>
+          <td><span class="status-badge status-neutral">{{ dt.kind }}</span></td>
+          <td>{{ dt.application }}</td>
+          <td>{{ dt.module }}</td>
+          <td><span class="storage-value"><span aria-hidden="true"></span>{{ dt.storage_mode }}</span></td>
+          <td><code>{{ dt.table_name }}</code></td>
+          <td class="list-actions">
+            <a class="icon-link" href="/records/{{ dt.name|urlencode }}" aria-label="Browse {{ dt.label or dt.name }} records" title="Browse records">→</a>
+            <a class="icon-link" href="/studio/doctypes/{{ dt.name|urlencode }}" aria-label="Open {{ dt.label or dt.name }} in Builder" title="Open Builder">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M18 13v6H5V6h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7"><div class="list-empty"><span class="empty-icon" aria-hidden="true">◇</span><strong>No readable DocTypes</strong><span>Definitions available to your account will appear here.</span></div></td></tr>
+        {% endfor %}
+        <tr class="list-no-results" data-list-no-results hidden><td colspan="7"><div class="list-empty"><span class="empty-icon" aria-hidden="true">⌕</span><strong>No matching DocTypes</strong><span>Try a different name, module, or application.</span></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/list-view.js" defer></script><script src="/static/studio-drafts.js" defer></script>{% endblock %}

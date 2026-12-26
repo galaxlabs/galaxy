@@ -1,0 +1,158 @@
+{% macro value_display(field, value) -%}  {% if field.fieldtype == "Check" %}
+    <span class="check-display inline-flex items-center gap-2 font-semibold text-slate-900"><span class="size-2 rounded-full {{ 'bg-emerald-500' if value else 'bg-slate-300' }}" aria-hidden="true"></span>{{ "Yes" if value else "No" }}</span>
+  {% elif field.fieldtype == "Secret" %}
+    <span class="font-mono text-sm text-slate-700" aria-label="Secret reference">{{ "********" if value else "Not set" }}</span>
+  {% elif field.fieldtype in ("JSON", "Multi Select") %}
+    <pre class="value-json max-h-64 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs whitespace-pre-wrap text-slate-900">{{ value|tojson(indent=2) if value is not none else "" }}</pre>
+  {% elif field.fieldtype == "Select" %}
+    <span class="field-value block break-words font-medium text-slate-900">{{ value if value is not none and value != "" else "Not set" }}</span>
+    {% if field.options %}<span class="sr-only">Allowed options: {{ field.options.replace("\n", ", ") }}</span>{% endif %}
+  {% elif field.fieldtype in ("Attach", "Attach Image") and value %}
+    <span class="attachment-placeholder break-all font-mono text-sm text-slate-800">Attachment: {{ value }}</span>
+  {% else %}
+    <span class="field-value block break-words font-medium text-slate-900">{{ value if value is not none and value != "" else "Not set" }}</span>
+  {% endif %}
+{%- endmacro %}
+
+{% macro field_control(field, value, input_name, editable, doctype_name, input_id=none) -%}
+  {% set locked = not editable or field.read_only or field.immutable or field.sensitive %}
+  {% set input_class = "mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950 shadow-sm placeholder:text-slate-400 focus:border-galaxy-600 focus:ring-3 focus:ring-galaxy-100 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-600" %}
+  {% if locked %}
+    {{ value_display(field, value) }}
+  {% elif field.fieldtype == "Check" %}
+    <input class="size-4 rounded border-slate-300 text-galaxy-600 accent-galaxy-600 focus:ring-3 focus:ring-galaxy-100" type="checkbox"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}" value="true"{% if value %} checked{% endif %}>
+  {% elif field.fieldtype in ("Small Text", "Long Text", "Text", "Markdown", "Code", "JSON") %}
+    <textarea class="{{ input_class }}{% if field.fieldtype in ('Code', 'JSON') %} font-mono{% endif %}"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}" rows="{{ 7 if field.fieldtype in ('Code', 'JSON') else 4 }}"{% if field.required %} required{% endif %}{% if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %}>{{ value|tojson(indent=2) if field.fieldtype == "JSON" and value is not none else (value or "") }}</textarea>
+  {% elif field.fieldtype == "Select" %}
+    <select class="{{ input_class }}"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}"{% if field.required %} required{% endif %}>
+      <option value="">Select...</option>
+      {% for option in (field.options or "").split("\n") if option.strip() %}<option value="{{ option.strip() }}"{% if value == option.strip() %} selected{% endif %}>{{ option.strip() }}</option>{% endfor %}
+    </select>
+  {% elif field.fieldtype == "Multi Select" %}
+    <select class="{{ input_class }} min-h-28"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}" multiple{% if field.required %} required{% endif %}>
+      {% for option in (field.options or "").split("\n") if option.strip() %}<option value="{{ option.strip() }}"{% if value and option.strip() in value %} selected{% endif %}>{{ option.strip() }}</option>{% endfor %}
+    </select>
+  {% elif field.fieldtype in ("Link", "Dynamic Link") %}
+    <div class="autocomplete relative" data-autocomplete data-source-doctype="{{ doctype_name }}" data-fieldname="{{ field.fieldname }}" data-target="{{ field.relation_target or field.options or '' }}"{% if field.dynamic_link_source %} data-dynamic-source="{{ field.dynamic_link_source }}"{% endif %}>
+      <input class="{{ input_class }}" type="text"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}" value="{{ value or '' }}" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off"{% if field.required %} required{% endif %}>
+      <div class="autocomplete-results absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl" role="listbox" hidden></div>
+    </div>
+  {% elif field.fieldtype in ("Attach", "Attach Image") %}
+    <input class="{{ input_class }}" type="text"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}" value="{{ value or '' }}" placeholder="Attachment upload unavailable; enter a stored reference">
+  {% elif field.fieldtype == "Secret" %}
+    <input class="{{ input_class }}" type="text"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}" value="" placeholder="Managed secret reference" autocomplete="off">
+  {% else %}
+    {% set input_type = "number" if field.fieldtype in ("Int", "BigInt", "Float", "Decimal", "Currency", "Percent", "Rating", "Duration") else ("date" if field.fieldtype == "Date" else ("time" if field.fieldtype == "Time" else ("datetime-local" if field.fieldtype == "Datetime" else ("email" if field.fieldtype == "Email" else ("url" if field.fieldtype == "URL" else "text"))))) %}
+    <input class="{{ input_class }}" type="{{ input_type }}"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}" value="{{ value if value is not none else '' }}"{% if field.fieldtype in ("Float", "Decimal", "Currency", "Percent") %} step="any"{% endif %}{% if field.required %} required{% endif %}{% if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %}>
+  {% endif %}
+{%- endmacro %}
+
+{% macro scalar_field(field, value, editable, doctype_name) -%}
+  {% set locked = not editable or field.read_only or field.immutable or field.sensitive %}
+  <div class="form-field document-field min-w-0" data-field-shell="{{ field.fieldname }}"
+       {% if field.depends_on %}data-depends-on='{{ field.depends_on|tojson }}'{% endif %}
+       {% if field.visible_when %}data-visible-when='{{ field.visible_when|tojson }}'{% endif %}
+       {% if field.required_when %}data-required-when='{{ field.required_when|tojson }}'{% endif %}
+       {% if field.read_only_when %}data-read-only-when='{{ field.read_only_when|tojson }}'{% endif %}>
+    {% if locked %}<dl class="document-readonly"><dt id="label-{{ field.fieldname }}">{{ field.label }}</dt><dd id="field-{{ field.fieldname }}" class="control-wrap">{{ field_control(field, value, field.fieldname, editable, doctype_name) }}</dd></dl>
+    {% else %}<label class="document-label" id="label-{{ field.fieldname }}" for="input-{{ field.fieldname }}">{{ field.label }}{% if field.required %}<span class="required-mark" aria-hidden="true"> *</span><span class="sr-only"> required</span>{% endif %}</label><div id="field-{{ field.fieldname }}" class="control-wrap">{{ field_control(field, value, field.fieldname, editable, doctype_name, 'input-' ~ field.fieldname) }}</div>{% endif %}
+    {% if field.help_text or field.description %}<p class="field-help mt-1.5 text-xs leading-5 text-slate-600">{{ field.help_text or field.description }}</p>{% endif %}
+    <p class="field-error mt-1 text-xs font-semibold text-red-700" data-field-error="{{ field.fieldname }}" aria-live="polite"></p>
+  </div>
+{%- endmacro %}
+
+{% macro child_grid(grid, field, rows, child, editable, doctype_name) -%}
+  {% set selection = grid.selection_only %}
+  <section class="child-grid col-span-full my-3 overflow-hidden rounded-xl border border-slate-200 bg-white" data-child-grid="{{ grid.fieldname }}" data-selection-only="{{ 'true' if selection else 'false' }}"{% if doctype_name == 'DocType' and grid.fieldname == 'fields' and not editable %} data-compact-docfields{% endif %}>
+    <div class="child-grid-head flex items-center justify-between gap-4 border-b border-slate-200 bg-slate-50 px-4 py-3"><div><h3 class="m-0 text-sm font-bold text-slate-950">{{ grid.label }}</h3><p class="m-0 mt-0.5 text-xs text-slate-500">{{ rows|length }} {{ "selections" if selection else "entries" }}</p></div>{% if editable %}<button class="btn btn-secondary border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800" type="button" data-add-row>Add {{ "selection" if selection else "row" }}</button>{% endif %}</div>
+    {% if doctype_name == "DocType" and grid.fieldname == "fields" and not editable %}
+    <div class="border-b border-slate-200 bg-white px-4 py-3" aria-label="Field type legend"><span class="mr-2 text-xs font-bold text-slate-700">Field type legend</span><span class="mr-2 text-xs text-slate-600"><b class="font-semibold text-violet-700">Layout</b> structure</span><span class="mr-2 text-xs text-slate-600"><b class="font-semibold text-blue-700">Relation</b> Link, Dynamic Link, Table, and Table MultiSelect</span><span class="text-xs text-slate-600"><b class="font-semibold text-emerald-700">Value</b> stored scalar</span></div>
+    <ol class="divide-y divide-slate-200" data-grid-body>
+      {% for row in rows or [] %}<li class="grid gap-3 px-4 py-4 sm:grid-cols-[3rem_minmax(0,1fr)_auto]" data-child-row>
+        <div class="font-mono text-xs font-bold text-slate-500" aria-label="Order {{ row.get('idx') or loop.index }}">#{{ row.get('idx') or loop.index }}</div>
+        <div class="min-w-0"><div class="flex flex-wrap items-baseline gap-x-2 gap-y-1"><strong class="text-sm text-slate-950">{{ row.get('label') or row.get('fieldname') }}</strong><code class="break-all rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">{{ row.get('fieldname') }}</code><span class="rounded-full px-2 py-0.5 text-[11px] font-bold {% if row.get('fieldtype') in ('Tab Break', 'Section Break', 'Column Break', 'Heading', 'Fold', 'Spacer') %}bg-violet-100 text-violet-800{% elif row.get('fieldtype') in ('Link', 'Dynamic Link', 'Table', 'Table MultiSelect') %}bg-blue-100 text-blue-800{% else %}bg-emerald-100 text-emerald-800{% endif %}">{{ row.get('fieldtype') }}</span></div>
+          {% if row.get('relation_target') or row.get('child_doctype') or row.get('options') or row.get('dynamic_link_source') %}<p class="mt-2 mb-0 text-xs leading-5 text-slate-600"><span class="font-semibold text-slate-800">Relation/options:</span> {{ row.get('relation_target') or row.get('child_doctype') or row.get('options') }}{% if row.get('dynamic_link_source') %} · source {{ row.get('dynamic_link_source') }}{% endif %}</p>{% endif %}
+          {% if row.get('depends_on') or row.get('visible_when') or row.get('required_when') or row.get('read_only_when') %}<p class="mt-1 mb-0 text-xs leading-5 text-slate-600"><span class="font-semibold text-slate-800">Conditions:</span>{% if row.get('depends_on') %} depends{% endif %}{% if row.get('visible_when') %} visible{% endif %}{% if row.get('required_when') %} required{% endif %}{% if row.get('read_only_when') %} read-only{% endif %}</p>{% endif %}
+          <details class="group mt-3 rounded-lg border border-slate-200 bg-slate-50"><summary class="cursor-pointer px-3 py-2 text-xs font-bold text-slate-700 marker:text-slate-400 hover:text-galaxy-700">Advanced properties</summary><dl class="grid gap-x-5 gap-y-3 border-t border-slate-200 px-3 py-3 sm:grid-cols-2 xl:grid-cols-3">{% for child_field in child.fields if not child_field.hidden and not child_field.is_system and child_field.category != 'layout' and child_field.fieldname not in ('fieldname', 'label', 'fieldtype', 'idx', 'required', 'in_list_view', 'indexed', 'hidden', 'read_only', 'relation_target', 'child_doctype', 'options', 'dynamic_link_source', 'depends_on', 'visible_when', 'required_when', 'read_only_when') %}{% set advanced_value = row.get(child_field.fieldname) %}{% if advanced_value is not none and advanced_value != '' and advanced_value != false %}<div class="min-w-0"><dt class="text-[10px] font-bold tracking-wide text-slate-500 uppercase">{{ child_field.label }}</dt><dd class="mt-0.5 break-words text-xs text-slate-900">{{ value_display(child_field, advanced_value) }}</dd></div>{% endif %}{% endfor %}</dl></details>
+        </div>
+        <div class="flex flex-wrap content-start gap-1 sm:max-w-44 sm:justify-end" aria-label="Field status">{% if row.get('required') %}<span class="rounded bg-red-50 px-2 py-1 text-[10px] font-bold text-red-700 uppercase">Required</span>{% endif %}{% if row.get('in_list_view') %}<span class="rounded bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-800 uppercase">List</span>{% endif %}{% if row.get('indexed') %}<span class="rounded bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800 uppercase">Index</span>{% endif %}{% if row.get('hidden') %}<span class="rounded bg-slate-200 px-2 py-1 text-[10px] font-bold text-slate-700 uppercase">Hidden</span>{% endif %}{% if row.get('read_only') %}<span class="rounded bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-800 uppercase">Read-only</span>{% endif %}</div>
+      </li>{% endfor %}
+    </ol>
+    {% elif not editable %}
+    <div class="grid gap-3 p-3 sm:grid-cols-2" data-grid-body>
+      {% for row in rows or [] %}<article class="rounded-lg border border-slate-200 p-4" data-child-row><div class="mb-3 flex items-center justify-between gap-2"><strong class="text-sm text-slate-950">{{ row.get('label') or row.get('name') or child.label ~ ' ' ~ loop.index }}</strong><span class="font-mono text-xs text-slate-500">#{{ row.get('idx') or loop.index }}</span></div><dl class="grid gap-x-4 gap-y-3 sm:grid-cols-2">{% for child_field in child.fields if not child_field.hidden and not child_field.is_system and child_field.category != 'layout' and (not selection or child_field.fieldtype == 'Link') %}{% set item_value = row.get(child_field.fieldname) %}{% if item_value is not none and item_value != '' and item_value != false %}<div class="min-w-0"><dt class="text-[10px] font-bold tracking-wide text-slate-500 uppercase">{{ child_field.label }}</dt><dd class="mt-1 break-words text-xs text-slate-900">{{ value_display(child_field, item_value) }}</dd></div>{% endif %}{% endfor %}</dl></article>{% endfor %}
+    </div>
+    {% else %}
+    <div class="table-wrap overflow-x-auto"><table class="min-w-full"><thead><tr>
+      {% for child_field in child.fields if not child_field.hidden and not child_field.is_system and child_field.category != "layout" and (not selection or child_field.fieldtype == "Link") %}<th>{{ child_field.label }}</th>{% endfor %}
+      {% if editable %}<th><span class="sr-only">Row actions</span></th>{% endif %}
+    </tr></thead><tbody data-grid-body>
+      {% for row in rows or [] %}{% set row_index = loop.index0 %}<tr class="align-top" data-child-row>
+        {% for child_field in child.fields if not child_field.hidden and not child_field.is_system and child_field.category != "layout" and (not selection or child_field.fieldtype == "Link") %}<td data-child-field-shell="{{ child_field.fieldname }}" data-label="{{ child_field.label }}"{% if child_field.depends_on %} data-depends-on='{{ child_field.depends_on|tojson }}'{% endif %}{% if child_field.visible_when %} data-visible-when='{{ child_field.visible_when|tojson }}'{% endif %}{% if child_field.required_when %} data-required-when='{{ child_field.required_when|tojson }}'{% endif %}{% if child_field.read_only_when %} data-read-only-when='{{ child_field.read_only_when|tojson }}'{% endif %}>{{ field_control(child_field, row.get(child_field.fieldname), grid.fieldname ~ '[' ~ row_index ~ '][' ~ child_field.fieldname ~ ']', editable, child.name) }}</td>{% endfor %}
+        {% if editable %}<td class="row-actions whitespace-nowrap"><button type="button" class="btn-link mr-2" data-move-up aria-label="Move row up">Up</button><button type="button" class="btn-link mr-2" data-move-down aria-label="Move row down">Down</button><button type="button" class="btn-link danger text-red-700" data-remove-row>Remove</button>{% for key in ('id', 'name') if row.get(key) %}<input type="hidden" data-child-system="{{ key }}" value="{{ row.get(key) }}">{% endfor %}</td>{% endif %}
+      </tr>{% endfor %}
+    </tbody></table></div>
+    {% if not rows and not editable %}<p class="empty-state">No {{ grid.label|lower }}.</p>{% endif %}
+    {% if editable %}<template data-row-template><tr data-child-row>
+      {% for child_field in child.fields if not child_field.hidden and not child_field.is_system and child_field.category != "layout" and (not selection or child_field.fieldtype == "Link") %}<td data-child-field-shell="{{ child_field.fieldname }}" data-label="{{ child_field.label }}"{% if child_field.depends_on %} data-depends-on='{{ child_field.depends_on|tojson }}'{% endif %}{% if child_field.visible_when %} data-visible-when='{{ child_field.visible_when|tojson }}'{% endif %}{% if child_field.required_when %} data-required-when='{{ child_field.required_when|tojson }}'{% endif %}{% if child_field.read_only_when %} data-read-only-when='{{ child_field.read_only_when|tojson }}'{% endif %}>{{ field_control(child_field, none, grid.fieldname ~ '[__INDEX__][' ~ child_field.fieldname ~ ']', true, child.name) }}</td>{% endfor %}
+      <td class="row-actions whitespace-nowrap"><button type="button" class="btn-link mr-2" data-move-up aria-label="Move row up">Up</button><button type="button" class="btn-link mr-2" data-move-down aria-label="Move row down">Down</button><button type="button" class="btn-link danger text-red-700" data-remove-row>Remove</button></td>
+    </tr></template>{% endif %}
+    {% endif %}
+  </section>
+{%- endmacro %}
+
+{% macro field_designer(field, rows, child, editable, doctype_name) -%}
+  {% set primary = ('fieldname', 'label', 'fieldtype', 'required', 'in_list_view', 'hidden', 'read_only') %}
+  <section class="child-grid field-designer col-span-full my-3 overflow-hidden rounded-xl border border-slate-200 bg-white" data-child-grid="{{ field.fieldname }}">
+    <div class="child-grid-head flex items-center justify-between gap-4 border-b border-slate-200 bg-slate-50 px-4 py-3"><div><h3 class="m-0 text-sm font-bold text-slate-950">{{ field.label }}</h3><p class="m-0 mt-0.5 text-xs text-slate-500">{{ rows|length }} fields · click gear/pencil to edit a field's detail settings</p></div>{% if editable %}<button class="btn btn-secondary border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800" type="button" data-add-row>Add field</button>{% endif %}</div>
+    <div class="table-wrap overflow-x-auto"><table class="min-w-full"><thead><tr>
+      <th class="w-10" scope="col">#</th><th scope="col">Fieldname</th><th scope="col">Label</th><th scope="col">Field Type</th><th scope="col">Options</th><th scope="col" class="text-center">Reqd</th><th scope="col" class="text-center">List</th><th scope="col"><span class="sr-only">Actions</span></th>
+    </tr></thead><tbody data-grid-body>
+      {% for row in rows or [] %}{% set row_index = loop.index0 %}<tr class="field-line align-top" data-child-row>
+        <td class="align-middle font-mono text-xs font-bold text-slate-500" aria-label="Order {{ loop.index }}">{{ loop.index }}</td>
+        <td class="align-middle"><code class="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">{{ row.get('fieldname') or '' }}</code></td>
+        <td class="align-middle text-sm font-semibold text-slate-900">{{ row.get('label') or '' }}</td>
+        <td class="align-middle"><span class="rounded-full px-2 py-0.5 text-[11px] font-bold {% if row.get('fieldtype') in ('Tab Break', 'Section Break', 'Column Break', 'Heading', 'Fold', 'Spacer') %}bg-violet-100 text-violet-800{% elif row.get('fieldtype') in ('Link', 'Dynamic Link', 'Table', 'Table MultiSelect') %}bg-blue-100 text-blue-800{% else %}bg-emerald-100 text-emerald-800{% endif %}">{{ row.get('fieldtype') or '' }}</span></td>
+        <td class="align-middle max-w-48 truncate text-xs text-slate-600" title="{{ row.get('options') or row.get('relation_target') or row.get('child_doctype') or row.get('dynamic_link_source') or '' }}">{{ row.get('options') or row.get('relation_target') or row.get('child_doctype') or row.get('dynamic_link_source') or '' }}</td>
+        <td class="align-middle text-center">{% if row.get('required') %}<span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-700" title="Required">✓</span>{% endif %}</td>
+        <td class="align-middle text-center">{% if row.get('in_list_view') %}<span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-cyan-100 text-cyan-700" title="In list view">✓</span>{% endif %}</td>
+        <td class="align-middle whitespace-nowrap">
+          <div class="flex items-center gap-0.5">
+            <button type="button" class="btn-icon rounded p-1 text-slate-600 hover:bg-slate-100" data-open-field-detail title="Detail settings" aria-label="Detail settings">⚙</button>
+            <button type="button" class="btn-icon rounded p-1 text-slate-600 hover:bg-slate-100" data-open-field-detail title="Edit field" aria-label="Edit field">✏️</button>
+            <button type="button" class="btn-icon rounded p-1 text-slate-400 hover:bg-slate-100" data-move-up title="Move up" aria-label="Move up">↑</button>
+            <button type="button" class="btn-icon rounded p-1 text-slate-400 hover:bg-slate-100" data-move-down title="Move down" aria-label="Move down">↓</button>
+            <button type="button" class="btn-icon rounded p-1 text-red-500 hover:bg-red-50" data-remove-row title="Remove" aria-label="Remove">✕</button>
+            {% for key in ('id', 'name') if row.get(key) %}<input type="hidden" data-child-system="{{ key }}" value="{{ row.get(key) }}">{% endfor %}
+          </div>
+          <div class="field-detail-panel hidden" data-field-detail role="dialog" aria-modal="true" aria-label="Field properties">
+            <div class="field-detail-head"><div><span class="eyebrow">DocField properties</span><strong>Field detail — {{ row.get('fieldname') or 'New field' }}</strong></div><button type="button" class="field-detail-close" data-close-field-detail aria-label="Close field properties">×</button></div>
+            <div class="field-type-guidance" data-field-type-guidance></div>
+            <div class="field-detail-body">
+            <div class="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">{% for child_field in child.fields if not child_field.hidden and not child_field.is_system and child_field.category != 'layout' and child_field.fieldname not in ('id', 'name') %}<div class="min-w-0"><label class="mb-1 block text-[11px] font-bold tracking-wide text-slate-500 uppercase" for="builder-detail-{{ child_field.fieldname }}-{{ row_index }}">{{ child_field.label }}</label>{{ field_control(child_field, row.get(child_field.fieldname), field.fieldname ~ '[' ~ row_index ~ '][' ~ child_field.fieldname ~ ']', editable, child.name, 'builder-detail-' ~ child_field.fieldname ~ '-' ~ row_index) }}</div>{% endfor %}</div>
+            </div>
+          </div>
+        </td>
+      </tr>{% endfor %}
+    </tbody></table></div>
+    {% if editable %}<template data-row-template><tr class="field-line align-top" data-child-row>
+      <td class="align-middle font-mono text-xs font-bold text-slate-500">#</td>
+      <td class="align-middle"><code class="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700"></code></td>
+      <td class="align-middle text-sm font-semibold text-slate-900"></td>
+      <td class="align-middle"><span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800"></span></td>
+      <td class="align-middle text-xs text-slate-600"></td>
+      <td></td><td></td>
+      <td class="align-middle whitespace-nowrap"><div class="flex items-center gap-0.5">
+        <button type="button" class="btn-icon rounded p-1 text-slate-600 hover:bg-slate-100" data-open-field-detail title="Detail settings" aria-label="Detail settings">⚙</button>
+        <button type="button" class="btn-icon rounded p-1 text-slate-600 hover:bg-slate-100" data-open-field-detail title="Edit field" aria-label="Edit field">✏️</button>
+        <button type="button" class="btn-icon rounded p-1 text-slate-400 hover:bg-slate-100" data-move-up title="Move up" aria-label="Move up">↑</button>
+        <button type="button" class="btn-icon rounded p-1 text-slate-400 hover:bg-slate-100" data-move-down title="Move down" aria-label="Move down">↓</button>
+        <button type="button" class="btn-icon rounded p-1 text-red-500 hover:bg-red-50" data-remove-row title="Remove" aria-label="Remove">✕</button>
+      </div><div class="field-detail-panel hidden" data-field-detail role="dialog" aria-modal="true" aria-label="Field properties">
+        <div class="field-detail-head"><div><span class="eyebrow">DocField properties</span><strong>Field detail — New field</strong></div><button type="button" class="field-detail-close" data-close-field-detail aria-label="Close field properties">×</button></div>
+        <div class="field-type-guidance" data-field-type-guidance></div><div class="field-detail-body">
+        <div class="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">{% for child_field in child.fields if not child_field.hidden and not child_field.is_system and child_field.category != 'layout' and child_field.fieldname not in ('id', 'name') %}<div class="min-w-0">{{ field_control(child_field, 'Data' if child_field.fieldname == 'fieldtype' else none, field.fieldname ~ '[__INDEX__][' ~ child_field.fieldname ~ ']', true, child.name) }}</div>{% endfor %}</div></div>
+      </div></td>
+    </tr></template>{% endif %}
+  </section>
+{%- endmacro %}

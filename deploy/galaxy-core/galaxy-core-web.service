@@ -1,0 +1,20 @@
+[Unit]
+Description=Galaxy core web (galaxy.galaxydigilabs.com)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=galaxy-core
+Group=galaxy-core
+WorkingDirectory=/opt/galaxy-core/app
+EnvironmentFile=/etc/galaxy-core/galaxy-core.env
+ExecStart=/opt/galaxy-core/venv/bin/python -m uvicorn galaxy.web.serve:app_factory --factory --host 127.0.0.1 --port 8020 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
