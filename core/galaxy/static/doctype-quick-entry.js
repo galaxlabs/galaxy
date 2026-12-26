@@ -55,7 +55,7 @@
       quick_entry: checked("quick_entry"),
       fields: initialFields,
       permissions: [
-        { role: "System Manager", permission_level: 0, read: true, write: true, create: true, delete: true },
+        { role: "System Manager", permission_level: "admin", read: true, write: true, create: true, delete: true },
       ],
     };
     try {

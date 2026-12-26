@@ -7,6 +7,8 @@
   {% elif field.fieldtype == "Select" %}
     <span class="field-value block break-words font-medium text-slate-900">{{ value if value is not none and value != "" else "Not set" }}</span>
     {% if field.options %}<span class="sr-only">Allowed options: {{ field.options.replace("\n", ", ") }}</span>{% endif %}
+  {% elif field.fieldtype == "Link" and value and (field.relation_target or field.options) %}
+    <a class="font-semibold text-indigo-700 hover:underline break-all" href="/records/{{ (field.relation_target or field.options)|urlencode }}/{{ value|urlencode }}">{{ value }} ↗</a>
   {% elif field.fieldtype in ("Attach", "Attach Image") and value %}
     <span class="attachment-placeholder break-all font-mono text-sm text-slate-800">Attachment: {{ value }}</span>
   {% else %}

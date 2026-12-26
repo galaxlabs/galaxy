@@ -508,9 +508,11 @@ def _sync_aggregate_children(
                 "parent_field": collection, "idx": idx,
             }
             for logical, physical in columns.items():
-                value = definition.get(
-                    logical, AGGREGATE_DEFAULTS.get(collection, {}).get(logical)
-                )
+                default = AGGREGATE_DEFAULTS.get(collection, {}).get(logical)
+                raw = definition.get(logical)
+                value = default if raw is None else raw
+                if logical == "permission_level" and isinstance(value, int):
+                    value = "read"
                 if logical in {"fields", "reference_fields", "config"} and (
                     value is not None and not isinstance(value, str)
                 ):
