@@ -48,7 +48,7 @@
     </div>
   </header>
   {% endif %}
-  <div class="galaxy-shell" data-galaxy-shell>
+  {% if user %}<div class="galaxy-shell" data-galaxy-shell>
     <aside class="gx-sidebar" aria-label="Workspace sidebar">
       <div class="gx-sidebar-head">
         <span class="gx-sidebar-title">Desk</span>
@@ -75,12 +75,12 @@
           <a href="/studio/ops"><span class="gx-ico" aria-hidden="true">◉</span><span class="gx-text">Ops &amp; Audit</span></a>
         </div>
       </nav>
-    </aside>
+    </aside>{% endif %}
     <main class="content {% block main_class %}{% endblock %}" id="main-content">
       {% block content %}{% endblock %}
     </main>
-  </div>
-  <script src="/static/sidebar.js?v=20261226b" defer></script>
+  {% if user %}</div>
+  <script src="/static/sidebar.js?v=20261226b" defer></script>{% endif %}
   <script src="/static/galaxy-form-events.js?v=20261226c" defer></script>
   {% block scripts %}{% endblock %}
 </body>

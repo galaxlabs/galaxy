@@ -1,0 +1,17 @@
+{
+  "name": "Decoder Subscription",
+  "module": "decoder",
+  "application": "contract_decoder",
+  "title_field": "payment_ref",
+  "description": "Subscription and payment ledger for Contract Decoder plans (PKR 200-500/month).",
+  "fields": [
+    {"fieldname": "user", "label": "User", "fieldtype": "Link", "options": "Decoder User", "required": true, "in_list_view": true},
+    {"fieldname": "plan", "label": "Plan", "fieldtype": "Select", "options": "free\npro\nenterprise", "default": "pro", "in_list_view": true},
+    {"fieldname": "amount_pkr", "label": "Amount (PKR)", "fieldtype": "Currency", "default": 300, "in_list_view": true},
+    {"fieldname": "payment_method", "label": "Payment Method", "fieldtype": "Select", "options": "easypaisa\njazzcash\nmanual\nfree", "default": "easypaisa"},
+    {"fieldname": "payment_ref", "label": "Payment Reference", "fieldtype": "Data", "in_list_view": true},
+    {"fieldname": "starts_at", "label": "Starts At", "fieldtype": "Date"},
+    {"fieldname": "expires_at", "label": "Expires At", "fieldtype": "Date"},
+    {"fieldname": "status", "label": "Status", "fieldtype": "Select", "options": "pending\nactive\nexpired", "default": "pending", "in_list_view": true}
+  ]
+}

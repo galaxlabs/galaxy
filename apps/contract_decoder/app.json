@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "app_name": "contract_decoder",
+  "label": "Contract Decoder",
+  "version": "0.1.0",
+  "publisher": "Galaxy Labs",
+  "framework": {
+    "min": "0.1.0",
+    "max": "1.0.0"
+  },
+  "dependencies": [],
+  "required_db_capabilities": [],
+  "tenancy_compatibility": [
+    "database_per_site"
+  ],
+  "modules": [
+    "decoder"
+  ],
+  "fixture_sets": [],
+  "public_assets": [],
+  "www_pages": []
+}

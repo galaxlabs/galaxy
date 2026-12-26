@@ -1,0 +1,16 @@
+{
+  "name": "Contract Document",
+  "module": "decoder",
+  "application": "contract_decoder",
+  "title_field": "title",
+  "description": "Uploaded contract photo or PDF linked to a Decoder User.",
+  "fields": [
+    {"fieldname": "title", "label": "Title", "fieldtype": "Data", "required": true, "in_list_view": true, "searchable": true},
+    {"fieldname": "user", "label": "User", "fieldtype": "Link", "options": "Decoder User", "required": true, "in_list_view": true},
+    {"fieldname": "document_type", "label": "Document Type", "fieldtype": "Select", "options": "Rent Agreement\nStamp Paper\nLoan\nSale/Bayana\nEmployment\nOther", "default": "Other", "in_list_view": true},
+    {"fieldname": "source_channel", "label": "Source Channel", "fieldtype": "Select", "options": "whatsapp\nweb", "default": "whatsapp"},
+    {"fieldname": "media_ref", "label": "Private Media Ref", "fieldtype": "Data"},
+    {"fieldname": "extracted_text", "label": "Extracted Text", "fieldtype": "Text"},
+    {"fieldname": "status", "label": "Status", "fieldtype": "Select", "options": "received\nanalyzing\ncompleted\nfailed", "default": "received", "in_list_view": true}
+  ]
+}

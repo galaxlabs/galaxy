@@ -1,0 +1,20 @@
+{
+  "name": "Contract Analysis",
+  "module": "decoder",
+  "application": "contract_decoder",
+  "title_field": "title",
+  "description": "Plain-language Urdu summary, red flags, and questions to ask before signing.",
+  "fields": [
+    {"fieldname": "title", "label": "Title", "fieldtype": "Data", "required": true, "in_list_view": true},
+    {"fieldname": "document", "label": "Document", "fieldtype": "Link", "options": "Contract Document", "required": true, "in_list_view": true},
+    {"fieldname": "user", "label": "User", "fieldtype": "Link", "options": "Decoder User", "required": true},
+    {"fieldname": "plain_summary_ur", "label": "Plain Summary (Urdu)", "fieldtype": "Text"},
+    {"fieldname": "red_flags_text", "label": "Red Flags", "fieldtype": "Text"},
+    {"fieldname": "questions_to_ask", "label": "Questions To Ask", "fieldtype": "Text"},
+    {"fieldname": "risk_level", "label": "Risk Level", "fieldtype": "Select", "options": "low\nmedium\nhigh", "default": "medium", "in_list_view": true},
+    {"fieldname": "disclaimer_shown", "label": "Disclaimer Shown", "fieldtype": "Check", "default": 1},
+    {"fieldname": "model_used", "label": "Model Used", "fieldtype": "Data"},
+    {"fieldname": "tokens_used", "label": "Tokens Used", "fieldtype": "Int", "default": 0},
+    {"fieldname": "latency_ms", "label": "Latency (ms)", "fieldtype": "Int", "default": 0}
+  ]
+}

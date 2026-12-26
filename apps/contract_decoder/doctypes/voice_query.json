@@ -1,0 +1,17 @@
+{
+  "name": "Voice Query",
+  "module": "decoder",
+  "application": "contract_decoder",
+  "title_field": "channel_message_id",
+  "description": "Inbound/outbound WhatsApp voice/text query log with idempotency key.",
+  "fields": [
+    {"fieldname": "channel_message_id", "label": "Channel Message ID", "fieldtype": "Data", "required": true, "unique": true, "in_list_view": true},
+    {"fieldname": "user", "label": "User", "fieldtype": "Link", "options": "Decoder User", "required": true, "in_list_view": true},
+    {"fieldname": "document", "label": "Document", "fieldtype": "Link", "options": "Contract Document"},
+    {"fieldname": "direction", "label": "Direction", "fieldtype": "Select", "options": "inbound\noutbound", "default": "inbound", "in_list_view": true},
+    {"fieldname": "transcript_text", "label": "Transcript", "fieldtype": "Text"},
+    {"fieldname": "reply_text", "label": "Reply Text", "fieldtype": "Text"},
+    {"fieldname": "reply_audio_ref", "label": "Reply Audio Ref", "fieldtype": "Data"},
+    {"fieldname": "status", "label": "Status", "fieldtype": "Select", "options": "queued\nprocessed\nsent\nfailed", "default": "queued", "in_list_view": true}
+  ]
+}
