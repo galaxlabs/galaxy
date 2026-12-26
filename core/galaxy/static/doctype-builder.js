@@ -156,6 +156,29 @@
     }
   });
 
+  builder.querySelector("[data-delete-doctype]")?.addEventListener("click", async () => {
+    const dt = builder.dataset.definition;
+    const typed = window.prompt(`To permanently delete "${dt}" and drop its table, type the exact DocType name:`);
+    if (typed === null) return;
+    try {
+      setState("working", "Deleting...");
+      const response = await fetch(`/api/v1/studio/doctypes/${encodeURIComponent(dt)}`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": builder.dataset.csrfToken,
+        },
+        body: JSON.stringify({confirm_name: typed}),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error?.message || "Delete failed");
+      window.location.assign("/records/DocType");
+    } catch (error) {
+      setState("error", "Delete failed");
+      showResult({error: error.message}, "Delete blocked");
+    }
+  });
+
   function reindex(grid) {
     grid.querySelectorAll("[data-grid-body] > [data-child-row]").forEach((row, index) => {
       row.querySelectorAll("[name]").forEach((control) => {
@@ -311,6 +334,53 @@
   builder.querySelector("[data-close-builder-result]")?.addEventListener("click", () => {
     if (resultWrap) resultWrap.hidden = true;
   });
+
+  // Expose minimal bidirectional sync hook for Visual Form Builder
+  const fieldsGrid = builder.querySelector('[data-child-grid="fields"]');
+  window.GalaxyBuilder = {
+    markDirty,
+    getFieldRows() {
+      if (!fieldsGrid) return [];
+      return Array.from(fieldsGrid.querySelectorAll("[data-grid-body] > [data-child-row]"), (row) => {
+        const item = { _uid: row.dataset.vfbUid || "" };
+        row.querySelectorAll("[data-field]").forEach((control) => {
+          item[control.dataset.field] = rawValue(control);
+        });
+        row.querySelectorAll("[data-child-system]").forEach((control) => {
+          item[control.dataset.childSystem] = control.value;
+        });
+        return item;
+      });
+    },
+    setFieldRows(rows) {
+      if (!fieldsGrid) return;
+      const body = fieldsGrid.querySelector("[data-grid-body]");
+      const template = fieldsGrid.querySelector("template");
+      if (!body || !template) return;
+      body.innerHTML = "";
+      rows.forEach((item) => {
+        body.append(template.content.cloneNode(true));
+        const row = body.lastElementChild;
+        if (item._uid) row.dataset.vfbUid = item._uid;
+        row.querySelectorAll("[data-field]").forEach((control) => {
+          const key = control.dataset.field;
+          if (!(key in item)) return;
+          const val = item[key];
+          if (control.type === "checkbox") {
+            control.checked = Boolean(val);
+          } else {
+            control.value = val == null ? "" : String(val);
+          }
+        });
+        row.querySelectorAll("[data-child-system]").forEach((control) => {
+          const key = control.dataset.childSystem;
+          if (key in item && item[key] != null) control.value = String(item[key]);
+        });
+        refreshRowSummary(row);
+      });
+      reindex(fieldsGrid);
+    },
+  };
 
   document.querySelector("[data-form-outline]")?.addEventListener("click", (event) => {
     const link = event.target.closest('a[href^="#"]');

@@ -235,13 +235,12 @@ def _builder_data(request: Request, definition: str) -> dict:
             "source_app": source_app,
             "can_save_draft": True,
             "can_preview": True,
-            "can_apply": False,
+            "can_apply": not bool(source_app),
             "reason": (
                 "Draft and preview are available. Source-owned metadata can only "
                 "be activated through an approved application upgrade."
                 if source_app else
-                "Draft and preview are available. Apply remains disabled until "
-                "approval and activation checks pass."
+                "Site-owned DocType: additive Class A column changes can be previewed and activated directly, or safely deleted with confirmation."
             ),
         }
         return {
@@ -571,7 +570,7 @@ async def activate_doctype_draft(request: Request):
             raise MetadataAuthoringError("draft_id and plan_hash are required")
         conn, service = _authoring_service(request)
         try:
-            result = service.activate_new(
+            result = service.activate_existing(
                 draft_id,
                 expected_plan_hash=plan_hash,
                 principal=principal,
@@ -584,3 +583,765 @@ async def activate_doctype_draft(request: Request):
         return _error(request, 409, "METADATA_CONFLICT", str(exc))
     except (MetadataActivationError, MetadataAuthoringError, ValueError) as exc:
         return _error(request, 400, "ACTIVATION_BLOCKED", str(exc))
+
+
+async def delete_site_doctype(request: Request):
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+        confirm_name = str(body.get("confirm_name") or "")
+        conn, service = _authoring_service(request)
+        try:
+            result = service.delete_site_doctype(
+                request.path_params["definition"],
+                confirm_name=confirm_name,
+                principal=principal,
+                request_id=_request_id(request),
+            )
+            return _success(request, result)
+        finally:
+            conn.close()
+    except (MetadataAuthoringError, ValueError) as exc:
+        return _error(request, 400, "DELETE_BLOCKED", str(exc))
+
+
+# === Permission Matrix (Studio Access Governance) ============================
+
+PERM_BOOL_FLAGS = (
+    "read", "write", "create", "delete",
+    "submit", "cancel", "amend",
+    "export", "import", "share", "print", "if_owner",
+)
+
+
+def _fetch_permission_matrix(conn) -> dict:
+    doctypes = [
+        row["name"] for row in conn.execute(
+            'SELECT name FROM "__DocType" ORDER BY name'
+        ).fetchall()
+    ]
+    cols = ", ".join(
+        f'"{c}"' if c in ("read", "write", "create", "delete", "import") else c
+        for c in PERM_BOOL_FLAGS
+    )
+    rows = conn.execute(
+        f'SELECT id::text AS id, parent_doctype, role, permission_level, '
+        f'{cols}, condition '
+        f'FROM "__DocPerm" ORDER BY parent_doctype, role, permission_level, idx'
+    ).fetchall()
+    rules = [dict(r) for r in rows]
+    roles = sorted({r["role"] for r in rules})
+    return {"doctypes": doctypes, "roles": roles, "rules": rules}
+
+
+def permission_matrix_page(request: Request):
+    denied = _guard_admin(request)
+    if denied:
+        return denied
+    js_path = (
+        Path(__file__).resolve().parent.parent / "static" / "permission-matrix.js"
+    )
+    return render("studio/permission_matrix.html", {
+        "user": get_session_user(request),
+        "csrf_token": _csrf_token(request),
+        "asset_version": js_path.stat().st_mtime_ns if js_path.exists() else 1,
+    })
+
+
+def permission_matrix_json(request: Request):
+    denied = _guard_admin(request, redirect=False)
+    if denied:
+        return denied
+    conn = connect_site(request.app.state.cfg)
+    try:
+        return _success(request, _fetch_permission_matrix(conn))
+    finally:
+        conn.close()
+
+
+async def mutate_permission_matrix(request: Request):
+    import uuid
+
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+
+    action = body.get("action")
+    conn = connect_site(request.app.state.cfg)
+    try:
+        cols_sel = ", ".join(
+            f'"{c}"' if c in ("read", "write", "create", "delete", "import") else c
+            for c in PERM_BOOL_FLAGS
+        )
+        if action == "create":
+            doctype = str(body.get("doctype") or "").strip()
+            role = str(body.get("role") or "").strip()
+            level = str(body.get("permission_level") or "read").strip() or "read"
+            if not doctype or not role:
+                return _error(request, 400, "INVALID_INPUT", "doctype and role are required.")
+            dt_row = conn.execute(
+                'SELECT id FROM "__DocType" WHERE name = %s', (doctype,)
+            ).fetchone()
+            if not dt_row:
+                return _error(request, 404, "NOT_FOUND", f"DocType {doctype!r} not found.")
+            existing = conn.execute(
+                'SELECT id::text AS id FROM "__DocPerm" '
+                'WHERE parent_doctype = %s AND role = %s AND permission_level = %s',
+                (doctype, role, level),
+            ).fetchone()
+            if existing:
+                return _error(request, 409, "CONFLICT", "Rule already exists for this DocType, role, and level.")
+            rule_id = str(uuid.uuid4())
+            rule_name = f"perm-{rule_id[:12]}"
+            conn.execute(
+                'INSERT INTO "__DocPerm" '
+                '(id, name, parent_id, parent_doctype, parent_field, idx, role, permission_level, "read", owner) '
+                'VALUES (%s, %s, %s, %s, %s, '
+                '(SELECT COALESCE(MAX(idx), -1) + 1 FROM "__DocPerm" WHERE parent_doctype = %s), '
+                '%s, %s, TRUE, %s)',
+                (rule_id, rule_name, dt_row["id"], doctype, "permissions", doctype, role, level, principal),
+            )
+            conn.commit()
+            row = conn.execute(
+                f'SELECT id::text AS id, parent_doctype, role, permission_level, {cols_sel}, condition '
+                f'FROM "__DocPerm" WHERE id = %s',
+                (rule_id,),
+            ).fetchone()
+            return _success(request, dict(row), status_code=201)
+
+        if action == "update":
+            rule_id = str(body.get("id") or "").strip()
+            flags = body.get("flags")
+            if not rule_id or not isinstance(flags, dict) or not flags:
+                return _error(request, 400, "INVALID_INPUT", "id and flags are required.")
+            updates = []
+            params = []
+            for key, val in flags.items():
+                if key not in PERM_BOOL_FLAGS:
+                    return _error(request, 400, "INVALID_FLAG", f"Unknown flag: {key!r}")
+                col = f'"{key}"' if key in ("read", "write", "create", "delete", "import") else key
+                updates.append(f"{col} = %s")
+                params.append(bool(val))
+            updates.append("modified_at = now()")
+            params.append(rule_id)
+            cur = conn.execute(
+                f'UPDATE "__DocPerm" SET {", ".join(updates)} WHERE id = %s RETURNING id',
+                tuple(params),
+            ).fetchone()
+            if not cur:
+                return _error(request, 404, "NOT_FOUND", "Permission rule not found.")
+            conn.commit()
+            row = conn.execute(
+                f'SELECT id::text AS id, parent_doctype, role, permission_level, {cols_sel}, condition '
+                f'FROM "__DocPerm" WHERE id = %s',
+                (rule_id,),
+            ).fetchone()
+            return _success(request, dict(row))
+
+        if action == "delete":
+            rule_id = str(body.get("id") or "").strip()
+            if not rule_id:
+                return _error(request, 400, "INVALID_INPUT", "id is required.")
+            cur = conn.execute(
+                'DELETE FROM "__DocPerm" WHERE id = %s RETURNING id', (rule_id,)
+            ).fetchone()
+            if not cur:
+                return _error(request, 404, "NOT_FOUND", "Permission rule not found.")
+            conn.commit()
+            return _success(request, {"deleted": rule_id})
+
+        return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()
+
+
+
+async def mutate_ops_console(request: Request):
+    from galaxy.core.runtime_services import (
+        AuditService,
+        EventOutboxService,
+        JobQueueService,
+        SessionService,
+    )
+
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+
+    action = body.get("action")
+    conn = connect_site(request.app.state.cfg)
+    site_key = request.app.state.cfg.identity.site_key
+    try:
+        if action == "verify_chain":
+            return _success(request, AuditService(conn, site_key=site_key).verify_chain())
+
+        if action == "revoke_session":
+            sid = str(body.get("id") or "").strip()
+            ok = SessionService(conn).revoke(sid)
+            if not ok:
+                return _error(request, 404, "NOT_FOUND", "Active session not found.")
+            AuditService(conn, site_key=site_key).append(
+                actor=principal, action="session.revoke", docname=sid,
+            )
+            return _success(request, {"revoked": sid})
+
+        if action == "append_audit":
+            entry = AuditService(conn, site_key=site_key).append(
+                actor=principal,
+                action=str(body.get("audit_action") or "manual.note"),
+                doctype=body.get("doctype"),
+                docname=body.get("docname"),
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+            )
+            return _success(request, entry, status_code=201)
+
+        if action == "publish_event":
+            ev = EventOutboxService(conn).publish(
+                event_type=str(body.get("event_type") or "system.ping"),
+                actor=principal,
+                aggregate_doctype=body.get("aggregate_doctype"),
+                aggregate_id=body.get("aggregate_id"),
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                commit=True,
+            )
+            return _success(request, ev, status_code=201)
+
+        if action == "enqueue_job":
+            job = JobQueueService(conn).enqueue(
+                job_type=str(body.get("job_type") or "system.noop"),
+                actor=principal,
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                idempotency_key=body.get("idempotency_key"),
+            )
+            return _success(request, job, status_code=201)
+
+        return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()
+
+
+# === Visual Workflow Designer (__DocState) ===================================
+
+WORKFLOW_COLORS = frozenset({"slate", "indigo", "amber", "emerald", "rose", "cyan"})
+
+
+def workflow_designer_page(request: Request):
+    denied = _guard_admin(request)
+    if denied:
+        return denied
+    js_path = (
+        Path(__file__).resolve().parent.parent / "static" / "workflow-designer.js"
+    )
+    return render("studio/workflow_designer.html", {
+        "user": get_session_user(request),
+        "csrf_token": _csrf_token(request),
+        "asset_version": js_path.stat().st_mtime_ns if js_path.exists() else 1,
+    })
+
+
+def workflow_designer_json(request: Request):
+    denied = _guard_admin(request, redirect=False)
+    if denied:
+        return denied
+    conn = connect_site(request.app.state.cfg)
+    try:
+        doctypes = [
+            row["name"] for row in conn.execute(
+                'SELECT name FROM "__DocType" ORDER BY name'
+            ).fetchall()
+        ]
+        rows = conn.execute(
+            'SELECT id::text AS id, parent_doctype, state, label, '
+            'target_docstatus, color, is_initial, is_terminal, idx '
+            'FROM "__DocState" ORDER BY parent_doctype, idx, state'
+        ).fetchall()
+        return _success(request, {"doctypes": doctypes, "states": [dict(r) for r in rows]})
+    finally:
+        conn.close()
+
+
+async def mutate_workflow_designer(request: Request):
+    import uuid
+
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+
+    action = body.get("action")
+    conn = connect_site(request.app.state.cfg)
+    try:
+        if action == "create":
+            doctype = str(body.get("doctype") or "").strip()
+            state = str(body.get("state") or "").strip()
+            label = str(body.get("label") or state).strip()
+            color = str(body.get("color") or "slate").strip()
+            if color not in WORKFLOW_COLORS:
+                color = "slate"
+            target_ds = int(body.get("target_docstatus") or 0)
+            if target_ds not in (0, 1, 2):
+                return _error(request, 400, "INVALID_INPUT", "target_docstatus must be 0, 1, or 2.")
+            if not doctype or not state:
+                return _error(request, 400, "INVALID_INPUT", "doctype and state are required.")
+            dt_row = conn.execute(
+                'SELECT id FROM "__DocType" WHERE name = %s', (doctype,)
+            ).fetchone()
+            if not dt_row:
+                return _error(request, 404, "NOT_FOUND", f"DocType {doctype!r} not found.")
+            state_id = str(uuid.uuid4())
+            state_name = f"wf-{state_id[:12]}"
+            conn.execute(
+                'INSERT INTO "__DocState" '
+                '(id, name, parent_id, parent_doctype, parent_field, idx, '
+                'state, label, target_docstatus, color, is_initial, is_terminal, owner) '
+                'VALUES (%s, %s, %s, %s, %s, '
+                '(SELECT COALESCE(MAX(idx), -1) + 1 FROM "__DocState" WHERE parent_doctype = %s), '
+                '%s, %s, %s, %s, %s, %s, %s)',
+                (
+                    state_id, state_name, dt_row["id"], doctype, "states", doctype,
+                    state, label, target_ds, color,
+                    bool(body.get("is_initial")), bool(body.get("is_terminal")),
+                    principal,
+                ),
+            )
+            conn.commit()
+            row = conn.execute(
+                'SELECT id::text AS id, parent_doctype, state, label, '
+                'target_docstatus, color, is_initial, is_terminal, idx '
+                'FROM "__DocState" WHERE id = %s',
+                (state_id,),
+            ).fetchone()
+            return _success(request, dict(row), status_code=201)
+
+        if action == "update":
+            state_id = str(body.get("id") or "").strip()
+            state = str(body.get("state") or "").strip()
+            label = str(body.get("label") or state).strip()
+            color = str(body.get("color") or "slate").strip()
+            if color not in WORKFLOW_COLORS:
+                color = "slate"
+            target_ds = int(body.get("target_docstatus") or 0)
+            if target_ds not in (0, 1, 2):
+                return _error(request, 400, "INVALID_INPUT", "target_docstatus must be 0, 1, or 2.")
+            if not state_id or not state:
+                return _error(request, 400, "INVALID_INPUT", "id and state are required.")
+            cur = conn.execute(
+                'UPDATE "__DocState" SET state = %s, label = %s, color = %s, '
+                'target_docstatus = %s, is_initial = %s, is_terminal = %s, modified_at = now() '
+                'WHERE id = %s RETURNING id',
+                (
+                    state, label, color, target_ds,
+                    bool(body.get("is_initial")), bool(body.get("is_terminal")),
+                    state_id,
+                ),
+            ).fetchone()
+            if not cur:
+                return _error(request, 404, "NOT_FOUND", "Workflow state not found.")
+            conn.commit()
+            row = conn.execute(
+                'SELECT id::text AS id, parent_doctype, state, label, '
+                'target_docstatus, color, is_initial, is_terminal, idx '
+                'FROM "__DocState" WHERE id = %s',
+                (state_id,),
+            ).fetchone()
+            return _success(request, dict(row))
+
+        if action == "delete":
+            state_id = str(body.get("id") or "").strip()
+            if not state_id:
+                return _error(request, 400, "INVALID_INPUT", "id is required.")
+            cur = conn.execute(
+                'DELETE FROM "__DocState" WHERE id = %s RETURNING id', (state_id,)
+            ).fetchone()
+            if not cur:
+                return _error(request, 404, "NOT_FOUND", "Workflow state not found.")
+            conn.commit()
+            return _success(request, {"deleted": state_id})
+
+        return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()
+
+
+
+async def mutate_ops_console(request: Request):
+    from galaxy.core.runtime_services import (
+        AuditService,
+        EventOutboxService,
+        JobQueueService,
+        SessionService,
+    )
+
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+
+    action = body.get("action")
+    conn = connect_site(request.app.state.cfg)
+    site_key = request.app.state.cfg.identity.site_key
+    try:
+        if action == "verify_chain":
+            return _success(request, AuditService(conn, site_key=site_key).verify_chain())
+
+        if action == "revoke_session":
+            sid = str(body.get("id") or "").strip()
+            ok = SessionService(conn).revoke(sid)
+            if not ok:
+                return _error(request, 404, "NOT_FOUND", "Active session not found.")
+            AuditService(conn, site_key=site_key).append(
+                actor=principal, action="session.revoke", docname=sid,
+            )
+            return _success(request, {"revoked": sid})
+
+        if action == "append_audit":
+            entry = AuditService(conn, site_key=site_key).append(
+                actor=principal,
+                action=str(body.get("audit_action") or "manual.note"),
+                doctype=body.get("doctype"),
+                docname=body.get("docname"),
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+            )
+            return _success(request, entry, status_code=201)
+
+        if action == "publish_event":
+            ev = EventOutboxService(conn).publish(
+                event_type=str(body.get("event_type") or "system.ping"),
+                actor=principal,
+                aggregate_doctype=body.get("aggregate_doctype"),
+                aggregate_id=body.get("aggregate_id"),
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                commit=True,
+            )
+            return _success(request, ev, status_code=201)
+
+        if action == "enqueue_job":
+            job = JobQueueService(conn).enqueue(
+                job_type=str(body.get("job_type") or "system.noop"),
+                actor=principal,
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                idempotency_key=body.get("idempotency_key"),
+            )
+            return _success(request, job, status_code=201)
+
+        return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()
+
+
+# === Core Access Console: Users, Roles & User Permissions (Kernel v10) =======
+
+def user_permissions_page(request: Request):
+    denied = _guard_admin(request)
+    if denied:
+        return denied
+    js_path = (
+        Path(__file__).resolve().parent.parent / "static" / "user-permissions.js"
+    )
+    return render("studio/user_permissions.html", {
+        "user": get_session_user(request),
+        "csrf_token": _csrf_token(request),
+        "asset_version": js_path.stat().st_mtime_ns if js_path.exists() else 1,
+    })
+
+
+def user_permissions_json(request: Request):
+    denied = _guard_admin(request, redirect=False)
+    if denied:
+        return denied
+    conn = connect_site(request.app.state.cfg)
+    try:
+        users = [
+            dict(r) for r in conn.execute(
+                'SELECT name, full_name, email, enabled, is_administrator '
+                'FROM "__User" ORDER BY name'
+            ).fetchall()
+        ]
+        roles = [
+            dict(r) for r in conn.execute(
+                'SELECT name, description, is_builtin, desk_access, enabled '
+                'FROM "__Role" ORDER BY is_builtin DESC, name'
+            ).fetchall()
+        ]
+        user_roles = [
+            dict(r) for r in conn.execute(
+                'SELECT user_name, role_name FROM "__User Role" ORDER BY user_name, role_name'
+            ).fetchall()
+        ]
+        user_perms = [
+            dict(r) for r in conn.execute(
+                'SELECT id::text AS id, user_name, allow_doctype, for_value, '
+                'applicable_for, apply_to_all_doctypes, is_default, enabled '
+                'FROM "__User Permission" ORDER BY user_name, allow_doctype, for_value'
+            ).fetchall()
+        ]
+        doctypes = [
+            r["name"] for r in conn.execute(
+                'SELECT name FROM "__DocType" ORDER BY name'
+            ).fetchall()
+        ]
+        return _success(request, {
+            "users": users,
+            "roles": roles,
+            "user_roles": user_roles,
+            "user_permissions": user_perms,
+            "doctypes": doctypes,
+        })
+    finally:
+        conn.close()
+
+
+async def mutate_user_permissions(request: Request):
+    import uuid
+    import bcrypt
+
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+
+    action = body.get("action")
+    conn = connect_site(request.app.state.cfg)
+    try:
+        if action == "create_user":
+            name = str(body.get("name") or "").strip()
+            password = str(body.get("password") or "")
+            if not name or len(password) < 8:
+                return _error(request, 400, "INVALID_INPUT", "Username and password (min 8 chars) are required.")
+            pw_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+            uid = str(uuid.uuid4())
+            conn.execute(
+                'INSERT INTO "__User" (id, name, full_name, email, password_hash, enabled) '
+                'VALUES (%s, %s, %s, %s, %s, TRUE)',
+                (uid, name, body.get("full_name") or name, body.get("email") or None, pw_hash),
+            )
+            conn.commit()
+            return _success(request, {"name": name}, status_code=201)
+
+        if action == "toggle_user":
+            name = str(body.get("name") or "").strip()
+            if name == "Administrator":
+                return _error(request, 400, "PROTECTED", "Administrator cannot be disabled.")
+            conn.execute(
+                'UPDATE "__User" SET enabled = %s, modified_at = now() WHERE name = %s',
+                (bool(body.get("enabled")), name),
+            )
+            conn.commit()
+            return _success(request, {"name": name, "enabled": bool(body.get("enabled"))})
+
+        if action == "create_role":
+            name = str(body.get("name") or "").strip()
+            if not name:
+                return _error(request, 400, "INVALID_INPUT", "Role name is required.")
+            conn.execute(
+                'INSERT INTO "__Role" (id, name, description, is_builtin, desk_access) '
+                'VALUES (%s, %s, %s, FALSE, %s)',
+                (str(uuid.uuid4()), name, body.get("description") or None, bool(body.get("desk_access", True))),
+            )
+            conn.commit()
+            return _success(request, {"name": name}, status_code=201)
+
+        if action == "delete_role":
+            name = str(body.get("name") or "").strip()
+            row = conn.execute(
+                'SELECT is_builtin FROM "__Role" WHERE name = %s', (name,)
+            ).fetchone()
+            if not row:
+                return _error(request, 404, "NOT_FOUND", "Role not found.")
+            if row["is_builtin"]:
+                return _error(request, 400, "PROTECTED", "Built-in roles cannot be deleted.")
+            conn.execute('DELETE FROM "__Role" WHERE name = %s', (name,))
+            conn.commit()
+            return _success(request, {"deleted": name})
+
+        if action == "assign_role":
+            user_name = str(body.get("user_name") or "").strip()
+            role_name = str(body.get("role_name") or "").strip()
+            if not user_name or not role_name:
+                return _error(request, 400, "INVALID_INPUT", "user_name and role_name are required.")
+            conn.execute(
+                'INSERT INTO "__User Role" (id, user_name, role_name) VALUES (%s, %s, %s) '
+                'ON CONFLICT (user_name, role_name) DO NOTHING',
+                (str(uuid.uuid4()), user_name, role_name),
+            )
+            conn.commit()
+            return _success(request, {"user_name": user_name, "role_name": role_name}, status_code=201)
+
+        if action == "unassign_role":
+            user_name = str(body.get("user_name") or "").strip()
+            role_name = str(body.get("role_name") or "").strip()
+            conn.execute(
+                'DELETE FROM "__User Role" WHERE user_name = %s AND role_name = %s',
+                (user_name, role_name),
+            )
+            conn.commit()
+            return _success(request, {"user_name": user_name, "role_name": role_name})
+
+        if action == "create_user_permission":
+            user_name = str(body.get("user_name") or "").strip()
+            allow_dt = str(body.get("allow_doctype") or "").strip()
+            for_val = str(body.get("for_value") or "").strip()
+            app_for = (body.get("applicable_for") or None)
+            apply_all = bool(body.get("apply_to_all_doctypes", not app_for))
+            if not user_name or not allow_dt or not for_val:
+                return _error(request, 400, "INVALID_INPUT", "user_name, allow_doctype, and for_value are required.")
+            pid = str(uuid.uuid4())
+            conn.execute(
+                'INSERT INTO "__User Permission" '
+                '(id, user_name, allow_doctype, for_value, applicable_for, apply_to_all_doctypes, is_default) '
+                'VALUES (%s, %s, %s, %s, %s, %s, %s)',
+                (pid, user_name, allow_dt, for_val, app_for, apply_all, bool(body.get("is_default"))),
+            )
+            conn.commit()
+            return _success(request, {"id": pid, "user_name": user_name, "allow_doctype": allow_dt, "for_value": for_val}, status_code=201)
+
+        if action == "delete_user_permission":
+            pid = str(body.get("id") or "").strip()
+            conn.execute('DELETE FROM "__User Permission" WHERE id = %s', (pid,))
+            conn.commit()
+            return _success(request, {"deleted": pid})
+
+        return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()
+
+
+# === Kernel v11 Ops Console: Sessions, Audit Chain, Outbox, Jobs =============
+
+def ops_console_page(request: Request):
+    denied = _guard_admin(request)
+    if denied:
+        return denied
+    js_path = (
+        Path(__file__).resolve().parent.parent / "static" / "ops-console.js"
+    )
+    return render("studio/ops_console.html", {
+        "user": get_session_user(request),
+        "csrf_token": _csrf_token(request),
+        "asset_version": js_path.stat().st_mtime_ns if js_path.exists() else 1,
+    })
+
+
+def ops_console_json(request: Request):
+    from galaxy.core.runtime_services import (
+        AuditService,
+        EventOutboxService,
+        JobQueueService,
+        SessionService,
+    )
+
+    denied = _guard_admin(request, redirect=False)
+    if denied:
+        return denied
+    conn = connect_site(request.app.state.cfg)
+    site_key = request.app.state.cfg.identity.site_key
+    try:
+        return _success(request, {
+            "sessions": SessionService(conn).list_active(),
+            "audit": AuditService(conn, site_key=site_key).list_recent(),
+            "events": EventOutboxService(conn).list_recent(),
+            "jobs": JobQueueService(conn).list_recent(),
+        })
+    finally:
+        conn.close()
+
+
+async def mutate_ops_console(request: Request):
+    from galaxy.core.runtime_services import (
+        AuditService,
+        EventOutboxService,
+        JobQueueService,
+        SessionService,
+    )
+
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+
+    action = body.get("action")
+    conn = connect_site(request.app.state.cfg)
+    site_key = request.app.state.cfg.identity.site_key
+    try:
+        if action == "verify_chain":
+            return _success(request, AuditService(conn, site_key=site_key).verify_chain())
+
+        if action == "revoke_session":
+            sid = str(body.get("id") or "").strip()
+            ok = SessionService(conn).revoke(sid)
+            if not ok:
+                return _error(request, 404, "NOT_FOUND", "Active session not found.")
+            AuditService(conn, site_key=site_key).append(
+                actor=principal, action="session.revoke", docname=sid,
+            )
+            return _success(request, {"revoked": sid})
+
+        if action == "append_audit":
+            entry = AuditService(conn, site_key=site_key).append(
+                actor=principal,
+                action=str(body.get("audit_action") or "manual.note"),
+                doctype=body.get("doctype"),
+                docname=body.get("docname"),
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+            )
+            return _success(request, entry, status_code=201)
+
+        if action == "publish_event":
+            ev = EventOutboxService(conn).publish(
+                event_type=str(body.get("event_type") or "system.ping"),
+                actor=principal,
+                aggregate_doctype=body.get("aggregate_doctype"),
+                aggregate_id=body.get("aggregate_id"),
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                commit=True,
+            )
+            return _success(request, ev, status_code=201)
+
+        if action == "enqueue_job":
+            job = JobQueueService(conn).enqueue(
+                job_type=str(body.get("job_type") or "system.noop"),
+                actor=principal,
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                idempotency_key=body.get("idempotency_key"),
+            )
+            return _success(request, job, status_code=201)
+
+        return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()

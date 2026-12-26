@@ -826,6 +826,136 @@ KERNEL_MIGRATIONS: list[tuple[int, str, str]] = [
             ON "__Migration Approval" (plan_hash, created_at DESC);
         """,
     ),
+    (
+        10,
+        "core_roles_and_user_permissions",
+        """
+        -- Core RBAC & Frappe-style User Permissions (Company/Branch/Region/Client scoping)
+        CREATE TABLE IF NOT EXISTS "__Role" (
+            id                  UUID PRIMARY KEY,
+            name                TEXT NOT NULL UNIQUE,
+            description         TEXT,
+            is_builtin          BOOLEAN NOT NULL DEFAULT FALSE,
+            desk_access         BOOLEAN NOT NULL DEFAULT TRUE,
+            enabled             BOOLEAN NOT NULL DEFAULT TRUE,
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+            modified_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+
+        CREATE TABLE IF NOT EXISTS "__User Role" (
+            id                  UUID PRIMARY KEY,
+            user_name           TEXT NOT NULL REFERENCES "__User" (name) ON DELETE CASCADE,
+            role_name           TEXT NOT NULL REFERENCES "__Role" (name) ON DELETE CASCADE,
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+            UNIQUE (user_name, role_name)
+        );
+        CREATE INDEX IF NOT EXISTS "idx_user_role_user"
+            ON "__User Role" (user_name);
+
+        CREATE TABLE IF NOT EXISTS "__User Permission" (
+            id                      UUID PRIMARY KEY,
+            user_name               TEXT NOT NULL REFERENCES "__User" (name) ON DELETE CASCADE,
+            allow_doctype           TEXT NOT NULL,
+            for_value               TEXT NOT NULL,
+            applicable_for          TEXT,
+            apply_to_all_doctypes   BOOLEAN NOT NULL DEFAULT TRUE,
+            is_default              BOOLEAN NOT NULL DEFAULT FALSE,
+            hide_descendants        BOOLEAN NOT NULL DEFAULT FALSE,
+            enabled                 BOOLEAN NOT NULL DEFAULT TRUE,
+            created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+            modified_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS "idx_user_perm_lookup"
+            ON "__User Permission" (user_name, allow_doctype, enabled);
+        CREATE UNIQUE INDEX IF NOT EXISTS "uq_user_perm_rule"
+            ON "__User Permission" (user_name, allow_doctype, for_value, COALESCE(applicable_for, ''));
+
+        -- Seed built-in roles (idempotent)
+        INSERT INTO "__Role" (id, name, description, is_builtin, desk_access) VALUES
+            ('00000000-0000-0000-0000-000000000001', 'Administrator', 'Full system administrator access', TRUE, TRUE),
+            ('00000000-0000-0000-0000-000000000002', 'System Manager', 'Manages DocTypes, roles, and site configuration', TRUE, TRUE),
+            ('00000000-0000-0000-0000-000000000003', 'All', 'Implicit role for all authenticated users', TRUE, FALSE),
+            ('00000000-0000-0000-0000-000000000004', 'Guest', 'Unauthenticated public visitor role', TRUE, FALSE),
+            ('00000000-0000-0000-0000-000000000005', 'Portal User', 'External user restricted to linked records', TRUE, FALSE)
+        ON CONFLICT (name) DO NOTHING;
+        """,
+    ),
+    (
+        11,
+        "core_sessions_audit_outbox_jobs",
+        """
+        -- 01: Persistent revocable server-side sessions
+        CREATE TABLE IF NOT EXISTS "__Session" (
+            id                  UUID PRIMARY KEY,
+            token_hash          TEXT NOT NULL UNIQUE,
+            user_name           TEXT NOT NULL REFERENCES "__User" (name) ON DELETE CASCADE,
+            ip_address          TEXT,
+            user_agent          TEXT,
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+            last_seen_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+            expires_at          TIMESTAMPTZ NOT NULL,
+            revoked_at          TIMESTAMPTZ
+        );
+        CREATE INDEX IF NOT EXISTS "idx_session_user_active"
+            ON "__Session" (user_name, revoked_at, expires_at);
+
+        -- 02: Append-only SHA-256 hash-chained Audit Log (D-06)
+        CREATE TABLE IF NOT EXISTS "__Audit Log" (
+            id                  BIGSERIAL PRIMARY KEY,
+            event_id            UUID NOT NULL UNIQUE,
+            site_key            TEXT NOT NULL,
+            actor               TEXT NOT NULL,
+            action              TEXT NOT NULL,
+            doctype             TEXT,
+            docname             TEXT,
+            payload_json        TEXT NOT NULL DEFAULT '{}',
+            previous_hash       TEXT NOT NULL,
+            entry_hash          TEXT NOT NULL UNIQUE,
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS "idx_audit_log_site_time"
+            ON "__Audit Log" (site_key, id DESC);
+
+        -- 03a: Transactional Outbox Events (D-07)
+        CREATE TABLE IF NOT EXISTS "__Event Outbox" (
+            id                  UUID PRIMARY KEY,
+            event_type          TEXT NOT NULL,
+            aggregate_doctype   TEXT,
+            aggregate_id        TEXT,
+            actor               TEXT NOT NULL,
+            payload_json        TEXT NOT NULL DEFAULT '{}',
+            status              TEXT NOT NULL DEFAULT 'pending',
+            attempts            INTEGER NOT NULL DEFAULT 0,
+            last_error          TEXT,
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+            delivered_at        TIMESTAMPTZ,
+            CHECK (status IN ('pending', 'delivered', 'failed'))
+        );
+        CREATE INDEX IF NOT EXISTS "idx_event_outbox_status"
+            ON "__Event Outbox" (status, created_at);
+
+        -- 03b: Persistent Background Jobs Queue
+        CREATE TABLE IF NOT EXISTS "__Job" (
+            id                  UUID PRIMARY KEY,
+            job_type            TEXT NOT NULL,
+            idempotency_key     TEXT UNIQUE,
+            actor               TEXT NOT NULL,
+            payload_json        TEXT NOT NULL DEFAULT '{}',
+            status              TEXT NOT NULL DEFAULT 'queued',
+            attempts            INTEGER NOT NULL DEFAULT 0,
+            max_attempts        INTEGER NOT NULL DEFAULT 3,
+            run_after           TIMESTAMPTZ NOT NULL DEFAULT now(),
+            last_error          TEXT,
+            result_json         TEXT,
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+            started_at          TIMESTAMPTZ,
+            completed_at        TIMESTAMPTZ,
+            CHECK (status IN ('queued', 'running', 'completed', 'failed'))
+        );
+        CREATE INDEX IF NOT EXISTS "idx_job_queue_status"
+            ON "__Job" (status, run_after);
+        """,
+    ),
 ]
 
 
