@@ -325,6 +325,8 @@ def test_meta_service_list_compiles_all(site_config, conn):
         "Metadata Version", "Migration Record",
         "DocPerm", "DocAction", "DocLink", "DocState", "DocView",
         "DocIndex", "DocConstraint",
+        "Role", "User", "User Role", "User Permission",
+        "Print Format", "Part Registry", "Audit Log", "Event Outbox", "Job",
     }
 
 

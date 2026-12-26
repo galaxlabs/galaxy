@@ -450,6 +450,22 @@
       `;
     }
     const isLayout = ["Tab Break", "Section Break", "Column Break"].includes(field.fieldtype);
+    const ft = field.fieldtype;
+    const RESERVED_FIELDNAMES = new Set([
+      "id", "name", "owner", "created_at", "created_by", "modified_at",
+      "modified_by", "revision", "lifecycle_state", "docstatus", "is_archived",
+      "parent_id", "parent_doctype", "parent_field", "idx", "doctype",
+      "parent", "parentfield", "parenttype",
+    ]);
+    const isReserved = !isLayout && RESERVED_FIELDNAMES.has((field.fieldname || "").trim().toLowerCase());
+    const showLength = ["Data", "Link", "Dynamic Link", "Password", "Select", "Read Only", "Attach", "Attach Image", "Int", "Float", "Currency", "Percent"].includes(ft);
+    const showPrecision = ["Float", "Currency", "Percent"].includes(ft);
+    const showTranslatable = ["Data", "Select", "Text", "Small Text", "Text Editor"].includes(ft);
+    const showIgnoreUserPerms = ["Link", "Dynamic Link", "Table MultiSelect"].includes(ft);
+    const showLinkFilters = ["Link", "Dynamic Link"].includes(ft);
+    const showBulkEdit = ft === "Table";
+    const showGlobalSearch = ["Data", "Select", "Table", "Text", "Text Editor", "Link", "Small Text", "Long Text", "Read Only"].includes(ft);
+    const showQuickEntry = !["Tab Break", "Table"].includes(ft);
     return `
       <div class="vfb-inspector-head">
         <div>
@@ -466,6 +482,7 @@
         <label class="vfb-prop">
           <span>Fieldname</span>
           <input type="text" data-vfb-prop="fieldname" value="${escapeHtml(field.fieldname)}" />
+          ${isReserved ? `<small style="color:#b91c1c;font-weight:600;">⚠ Reserved system name — choose a different fieldname.</small>` : ""}
         </label>
         <label class="vfb-prop">
           <span>Field type</span>
@@ -477,13 +494,28 @@
           !isLayout
             ? `
           ${
-            OPTIONS_TYPES.has(field.fieldtype)
-              ? `<label class="vfb-prop"><span>Options ${field.fieldtype === "Link" ? "(Target DocType)" : "(one per line)"}</span><textarea rows="3" data-vfb-prop="options">${escapeHtml(field.options)}</textarea></label>`
+            OPTIONS_TYPES.has(ft)
+              ? `<label class="vfb-prop"><span>Options ${ft === "Link" ? "(Target DocType)" : "(one per line)"}</span><textarea rows="3" data-vfb-prop="options">${escapeHtml(field.options)}</textarea></label>`
               : ""
           }
           ${
-            CHILD_TYPES.has(field.fieldtype)
+            showLinkFilters
+              ? `<label class="vfb-prop"><span>Link Filters (JSON)</span><input type="text" data-vfb-prop="link_filters" value="${escapeHtml(field.link_filters)}" placeholder='e.g. {"enabled": 1}' /></label>`
+              : ""
+          }
+          ${
+            CHILD_TYPES.has(ft)
               ? `<label class="vfb-prop"><span>Child DocType</span><input type="text" data-vfb-prop="child_doctype" value="${escapeHtml(field.child_doctype)}" /></label>`
+              : ""
+          }
+          ${
+            showLength
+              ? `<label class="vfb-prop"><span>Length</span><input type="number" min="0" data-vfb-prop="length" value="${escapeHtml(field.length)}" placeholder="Max characters / width" /></label>`
+              : ""
+          }
+          ${
+            showPrecision
+              ? `<label class="vfb-prop"><span>Precision</span><input type="number" min="0" max="9" data-vfb-prop="precision" value="${escapeHtml(field.precision)}" placeholder="Decimal places" /></label>`
               : ""
           }
           <label class="vfb-prop">
@@ -499,9 +531,19 @@
             <label><input type="checkbox" data-vfb-prop="unique" ${field.unique ? "checked" : ""} /> Unique</label>
             <label><input type="checkbox" data-vfb-prop="read_only" ${field.read_only ? "checked" : ""} /> Read Only</label>
             <label><input type="checkbox" data-vfb-prop="hidden" ${field.hidden ? "checked" : ""} /> Hidden</label>
+            <label><input type="checkbox" data-vfb-prop="bold" ${field.bold ? "checked" : ""} /> Bold</label>
             <label><input type="checkbox" data-vfb-prop="in_list_view" ${field.in_list_view ? "checked" : ""} /> In List View</label>
+            <label><input type="checkbox" data-vfb-prop="in_standard_filter" ${field.in_standard_filter ? "checked" : ""} /> Standard Filter</label>
             <label><input type="checkbox" data-vfb-prop="in_filter" ${field.in_filter ? "checked" : ""} /> In Filter</label>
-            <label><input type="checkbox" data-vfb-prop="ignore_user_permissions" ${field.ignore_user_permissions ? "checked" : ""} /> Ignore User Perms</label>
+            ${showGlobalSearch ? `<label><input type="checkbox" data-vfb-prop="in_global_search" ${field.in_global_search ? "checked" : ""} /> Global Search</label>` : ""}
+            ${showQuickEntry ? `<label><input type="checkbox" data-vfb-prop="allow_in_quick_entry" ${field.allow_in_quick_entry ? "checked" : ""} /> Quick Entry</label>` : ""}
+            ${showTranslatable ? `<label><input type="checkbox" data-vfb-prop="translatable" ${field.translatable ? "checked" : ""} /> Translatable</label>` : ""}
+            ${showIgnoreUserPerms ? `<label><input type="checkbox" data-vfb-prop="ignore_user_permissions" ${field.ignore_user_permissions ? "checked" : ""} /> Ignore User Perms</label>` : ""}
+            ${showBulkEdit ? `<label><input type="checkbox" data-vfb-prop="allow_bulk_edit" ${field.allow_bulk_edit ? "checked" : ""} /> Allow Bulk Edit</label>` : ""}
+            <label><input type="checkbox" data-vfb-prop="set_only_once" ${field.set_only_once ? "checked" : ""} /> Set Only Once</label>
+            <label><input type="checkbox" data-vfb-prop="no_copy" ${field.no_copy ? "checked" : ""} /> No Copy</label>
+            <label><input type="checkbox" data-vfb-prop="print_hide" ${field.print_hide ? "checked" : ""} /> Print Hide</label>
+            <label><input type="checkbox" data-vfb-prop="report_hide" ${field.report_hide ? "checked" : ""} /> Report Hide</label>
             <label><input type="checkbox" data-vfb-prop="allow_on_submit" ${field.allow_on_submit ? "checked" : ""} /> Allow on Submit</label>
           </div>
           <label class="vfb-prop">

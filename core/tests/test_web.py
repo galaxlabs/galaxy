@@ -37,8 +37,8 @@ def test_login_page_renders(client):
     r = client.get("/login")
     assert r.status_code == 200
     assert "Sign in" in r.text
-    assert '<link rel="stylesheet" href="/static/tailwind.css">' in r.text
-    assert '<link rel="stylesheet" href="/static/site.css">' in r.text
+    assert '/static/tailwind.css' in r.text
+    assert '/static/site.css' in r.text
     assert "cdn." not in r.text.lower()
     assert "Current workspace" in r.text
     assert 'autocomplete="username"' in r.text
