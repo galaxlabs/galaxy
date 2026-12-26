@@ -2,6 +2,8 @@
     <span class="check-display inline-flex items-center gap-2 font-semibold text-slate-900"><span class="size-2 rounded-full {{ 'bg-emerald-500' if value else 'bg-slate-300' }}" aria-hidden="true"></span>{{ "Yes" if value else "No" }}</span>
   {% elif field.fieldtype == "Secret" %}
     <span class="font-mono text-sm text-slate-700" aria-label="Secret reference">{{ "********" if value else "Not set" }}</span>
+  {% elif field.mask and value %}
+    <span class="font-mono text-sm text-slate-800" aria-label="Masked value">{{ ("•" * ((value|string)|length - 4)) ~ (value|string)[-4:] if (value|string)|length > 4 else "••••" }}</span>
   {% elif field.fieldtype in ("JSON", "Multi Select") %}
     <pre class="value-json max-h-64 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs whitespace-pre-wrap text-slate-900">{{ value|tojson(indent=2) if value is not none else "" }}</pre>
   {% elif field.fieldtype == "Select" %}
@@ -37,7 +39,7 @@
       {% for option in (field.options or "").split("\n") if option.strip() %}<option value="{{ option.strip() }}"{% if value and option.strip() in value %} selected{% endif %}>{{ option.strip() }}</option>{% endfor %}
     </select>
   {% elif field.fieldtype in ("Link", "Dynamic Link") %}
-    <div class="autocomplete relative" data-autocomplete data-source-doctype="{{ doctype_name }}" data-fieldname="{{ field.fieldname }}" data-target="{{ field.relation_target or field.options or '' }}"{% if field.dynamic_link_source %} data-dynamic-source="{{ field.dynamic_link_source }}"{% endif %}>
+    <div class="autocomplete relative" data-autocomplete data-source-doctype="{{ doctype_name }}" data-fieldname="{{ field.fieldname }}" data-target="{{ field.relation_target or field.options or '' }}"{% if field.dynamic_link_source %} data-dynamic-source="{{ field.dynamic_link_source }}"{% endif %}{% if field.link_filters %} data-link-filters='{{ field.link_filters|tojson }}'{% endif %}>
       <input class="{{ input_class }}" type="text"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}" value="{{ value or '' }}" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off"{% if field.required %} required{% endif %}>
       <div class="autocomplete-results absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl" role="listbox" hidden></div>
     </div>
@@ -61,7 +63,7 @@
        {% if field.read_only_when %}data-read-only-when='{{ field.read_only_when|tojson }}'{% endif %}>
     {% if locked %}<dl class="document-readonly"><dt id="label-{{ field.fieldname }}">{{ field.label }}</dt><dd id="field-{{ field.fieldname }}" class="control-wrap">{{ field_control(field, value, field.fieldname, editable, doctype_name, none, link_labels) }}</dd></dl>
     {% else %}<label class="document-label" id="label-{{ field.fieldname }}" for="input-{{ field.fieldname }}">{{ field.label }}{% if field.required %}<span class="required-mark" aria-hidden="true"> *</span><span class="sr-only"> required</span>{% endif %}</label><div id="field-{{ field.fieldname }}" class="control-wrap">{{ field_control(field, value, field.fieldname, editable, doctype_name, 'input-' ~ field.fieldname, link_labels) }}</div>{% endif %}
-    {% if field.help_text or field.description %}<p class="field-help mt-1.5 text-xs leading-5 text-slate-600">{{ field.help_text or field.description }}</p>{% endif %}
+    {% if field.help_text or field.description %}{% if field.show_description_on_click %}<details class="mt-1 text-xs text-slate-600"><summary class="cursor-pointer font-medium text-indigo-700 hover:underline">Help</summary><p class="field-help mt-1 leading-5 text-slate-600">{{ field.help_text or field.description }}</p></details>{% else %}<p class="field-help mt-1.5 text-xs leading-5 text-slate-600">{{ field.help_text or field.description }}</p>{% endif %}{% endif %}
     <p class="field-error mt-1 text-xs font-semibold text-red-700" data-field-error="{{ field.fieldname }}" aria-live="polite"></p>
   </div>
 {%- endmacro %}

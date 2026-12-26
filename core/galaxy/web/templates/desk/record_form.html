@@ -23,12 +23,18 @@
     <a class="btn btn-secondary" href="/records/{{ doctype.name|urlencode }}">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 6-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Back to list
     </a>
-    <a class="btn btn-secondary" href="/studio/doctypes/{{ (record.name if doctype.name == 'DocType' and mode != 'new' else doctype.name)|urlencode }}" data-view-schema>
+    {% if doctype.name == "DocType" and mode != "new" %}
+    <a class="btn" href="/studio/doctypes/{{ record.name|urlencode }}" data-view-schema>
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 5 5 5M6 18l1-4L16 5l3 3-9 9-4 1Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>Edit in Builder
+    </a>
+    {% else %}
+    <a class="btn btn-secondary" href="/studio/doctypes/{{ doctype.name|urlencode }}" data-view-schema>
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M18 13v6H5V6h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Open Builder
     </a>
     {% if mode == "view" and capabilities.write %}<a class="btn" href="/records/{{ doctype.name|urlencode }}/{{ record.name|urlencode }}/edit">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 5 5 5M6 18l1-4L16 5l3 3-9 9-4 1Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>Edit
     </a>{% endif %}
+    {% endif %}
     {% if mode == "view" and capabilities.delete %}<button class="btn btn-danger" type="button" data-delete-record>
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M8 10v8M12 10v8M16 10v8M7 7l1 14h8l1-14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Delete
     </button>{% endif %}
