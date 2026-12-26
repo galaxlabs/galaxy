@@ -100,6 +100,8 @@ def create_app(cfg: SiteConfig, *, secret_key: str = "dev-secret") -> Starlette:
               studio.preview_doctype_draft, methods=["POST"]),
         Route("/api/v1/studio/doctypes/{definition}/activate",
               studio.activate_doctype_draft, methods=["POST"]),
+        Route("/api/v1/studio/doctypes/{definition}",
+              studio.delete_site_doctype, methods=["DELETE"]),
         # --- read-only metadata API (section 21) ---------------------------
         Mount("/api/v1/meta", app=console.make_meta_api(cfg),
               name="meta_api"),

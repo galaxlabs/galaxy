@@ -235,13 +235,12 @@ def _builder_data(request: Request, definition: str) -> dict:
             "source_app": source_app,
             "can_save_draft": True,
             "can_preview": True,
-            "can_apply": False,
+            "can_apply": not bool(source_app),
             "reason": (
                 "Draft and preview are available. Source-owned metadata can only "
                 "be activated through an approved application upgrade."
                 if source_app else
-                "Draft and preview are available. Apply remains disabled until "
-                "approval and activation checks pass."
+                "Site-owned DocType: additive Class A column changes can be previewed and activated directly, or safely deleted with confirmation."
             ),
         }
         return {
@@ -571,7 +570,7 @@ async def activate_doctype_draft(request: Request):
             raise MetadataAuthoringError("draft_id and plan_hash are required")
         conn, service = _authoring_service(request)
         try:
-            result = service.activate_new(
+            result = service.activate_existing(
                 draft_id,
                 expected_plan_hash=plan_hash,
                 principal=principal,
@@ -584,6 +583,30 @@ async def activate_doctype_draft(request: Request):
         return _error(request, 409, "METADATA_CONFLICT", str(exc))
     except (MetadataActivationError, MetadataAuthoringError, ValueError) as exc:
         return _error(request, 400, "ACTIVATION_BLOCKED", str(exc))
+
+
+async def delete_site_doctype(request: Request):
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+        confirm_name = str(body.get("confirm_name") or "")
+        conn, service = _authoring_service(request)
+        try:
+            result = service.delete_site_doctype(
+                request.path_params["definition"],
+                confirm_name=confirm_name,
+                principal=principal,
+                request_id=_request_id(request),
+            )
+            return _success(request, result)
+        finally:
+            conn.close()
+    except (MetadataAuthoringError, ValueError) as exc:
+        return _error(request, 400, "DELETE_BLOCKED", str(exc))
 
 
 # === Permission Matrix (Studio Access Governance) ============================
