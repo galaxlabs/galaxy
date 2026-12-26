@@ -670,7 +670,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 .metric-violet { background: #f2edff; color: #7655ba; }
 .metric-emerald { background: #eaf8f1; color: #258865; }
 .studio-builder { background: transparent; border: 0; box-shadow: none; overflow: visible; }
-.studio-workspace { align-items: start; display: grid; gap: 14px; grid-template-columns: 225px minmax(0,1fr); }
+.studio-workspace { display: block; min-width: 0; }
+.studio-sidebar { display: none; }
 .studio-sidebar { background: #1d2134; border: 1px solid #272c43; border-radius: 12px; box-shadow: 0 8px 28px rgba(23,26,43,.12); color: #fff; overflow: hidden; position: sticky; top: 16px; }
 .studio-sidebar-head { border-bottom: 1px solid rgba(255,255,255,.09); padding: 15px 15px 12px; position: relative; }
 .studio-sidebar-head .eyebrow { color: #818aa5; }
@@ -838,7 +839,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 }
 
 @media (min-width: 701px) and (max-width: 1050px) {
-  .studio-workspace { grid-template-columns: 190px minmax(0,1fr); }
+  .studio-workspace { display: block; }
   .studio-actionbar { grid-template-columns: 1fr auto; }
   .studio-flow { display: none; }
 }
@@ -851,7 +852,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 .vfb-toolbar-actions { display: flex; align-items: center; gap: 8px; }
 .vfb-count-pill { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: rgba(79,70,229,0.1); color: #4338ca; }
 .vfb-btn-sm { padding: 5px 12px; font-size: 12px; }
-.vfb-workbench { display: grid; grid-template-columns: 170px minmax(0, 1fr) 285px; gap: 12px; align-items: start; min-width: 0; }
+.vfb-workbench { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; min-width: 0; }
+.vfb-palette { display: none; }
 .vfb-palette, .vfb-inspector { border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; padding: 12px; position: sticky; top: 14px; max-height: 76vh; overflow-y: auto; min-width: 0; }
 .vfb-canvas { border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; min-height: 420px; max-height: 76vh; overflow-y: auto; min-width: 0; }
 .vfb-quick-add { margin-top: 8px; }
