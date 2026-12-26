@@ -880,6 +880,82 @@ KERNEL_MIGRATIONS: list[tuple[int, str, str]] = [
         ON CONFLICT (name) DO NOTHING;
         """,
     ),
+    (
+        11,
+        "core_sessions_audit_outbox_jobs",
+        """
+        -- 01: Persistent revocable server-side sessions
+        CREATE TABLE IF NOT EXISTS "__Session" (
+            id                  UUID PRIMARY KEY,
+            token_hash          TEXT NOT NULL UNIQUE,
+            user_name           TEXT NOT NULL REFERENCES "__User" (name) ON DELETE CASCADE,
+            ip_address          TEXT,
+            user_agent          TEXT,
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+            last_seen_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+            expires_at          TIMESTAMPTZ NOT NULL,
+            revoked_at          TIMESTAMPTZ
+        );
+        CREATE INDEX IF NOT EXISTS "idx_session_user_active"
+            ON "__Session" (user_name, revoked_at, expires_at);
+
+        -- 02: Append-only SHA-256 hash-chained Audit Log (D-06)
+        CREATE TABLE IF NOT EXISTS "__Audit Log" (
+            id                  BIGSERIAL PRIMARY KEY,
+            event_id            UUID NOT NULL UNIQUE,
+            site_key            TEXT NOT NULL,
+            actor               TEXT NOT NULL,
+            action              TEXT NOT NULL,
+            doctype             TEXT,
+            docname             TEXT,
+            payload_json        TEXT NOT NULL DEFAULT '{}',
+            previous_hash       TEXT NOT NULL,
+            entry_hash          TEXT NOT NULL UNIQUE,
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS "idx_audit_log_site_time"
+            ON "__Audit Log" (site_key, id DESC);
+
+        -- 03a: Transactional Outbox Events (D-07)
+        CREATE TABLE IF NOT EXISTS "__Event Outbox" (
+            id                  UUID PRIMARY KEY,
+            event_type          TEXT NOT NULL,
+            aggregate_doctype   TEXT,
+            aggregate_id        TEXT,
+            actor               TEXT NOT NULL,
+            payload_json        TEXT NOT NULL DEFAULT '{}',
+            status              TEXT NOT NULL DEFAULT 'pending',
+            attempts            INTEGER NOT NULL DEFAULT 0,
+            last_error          TEXT,
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+            delivered_at        TIMESTAMPTZ,
+            CHECK (status IN ('pending', 'delivered', 'failed'))
+        );
+        CREATE INDEX IF NOT EXISTS "idx_event_outbox_status"
+            ON "__Event Outbox" (status, created_at);
+
+        -- 03b: Persistent Background Jobs Queue
+        CREATE TABLE IF NOT EXISTS "__Job" (
+            id                  UUID PRIMARY KEY,
+            job_type            TEXT NOT NULL,
+            idempotency_key     TEXT UNIQUE,
+            actor               TEXT NOT NULL,
+            payload_json        TEXT NOT NULL DEFAULT '{}',
+            status              TEXT NOT NULL DEFAULT 'queued',
+            attempts            INTEGER NOT NULL DEFAULT 0,
+            max_attempts        INTEGER NOT NULL DEFAULT 3,
+            run_after           TIMESTAMPTZ NOT NULL DEFAULT now(),
+            last_error          TEXT,
+            result_json         TEXT,
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+            started_at          TIMESTAMPTZ,
+            completed_at        TIMESTAMPTZ,
+            CHECK (status IN ('queued', 'running', 'completed', 'failed'))
+        );
+        CREATE INDEX IF NOT EXISTS "idx_job_queue_status"
+            ON "__Job" (status, run_after);
+        """,
+    ),
 ]
 
 

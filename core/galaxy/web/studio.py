@@ -742,6 +742,77 @@ async def mutate_permission_matrix(request: Request):
         conn.close()
 
 
+
+async def mutate_ops_console(request: Request):
+    from galaxy.core.runtime_services import (
+        AuditService,
+        EventOutboxService,
+        JobQueueService,
+        SessionService,
+    )
+
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+
+    action = body.get("action")
+    conn = connect_site(request.app.state.cfg)
+    site_key = request.app.state.cfg.identity.site_key
+    try:
+        if action == "verify_chain":
+            return _success(request, AuditService(conn, site_key=site_key).verify_chain())
+
+        if action == "revoke_session":
+            sid = str(body.get("id") or "").strip()
+            ok = SessionService(conn).revoke(sid)
+            if not ok:
+                return _error(request, 404, "NOT_FOUND", "Active session not found.")
+            AuditService(conn, site_key=site_key).append(
+                actor=principal, action="session.revoke", docname=sid,
+            )
+            return _success(request, {"revoked": sid})
+
+        if action == "append_audit":
+            entry = AuditService(conn, site_key=site_key).append(
+                actor=principal,
+                action=str(body.get("audit_action") or "manual.note"),
+                doctype=body.get("doctype"),
+                docname=body.get("docname"),
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+            )
+            return _success(request, entry, status_code=201)
+
+        if action == "publish_event":
+            ev = EventOutboxService(conn).publish(
+                event_type=str(body.get("event_type") or "system.ping"),
+                actor=principal,
+                aggregate_doctype=body.get("aggregate_doctype"),
+                aggregate_id=body.get("aggregate_id"),
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                commit=True,
+            )
+            return _success(request, ev, status_code=201)
+
+        if action == "enqueue_job":
+            job = JobQueueService(conn).enqueue(
+                job_type=str(body.get("job_type") or "system.noop"),
+                actor=principal,
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                idempotency_key=body.get("idempotency_key"),
+            )
+            return _success(request, job, status_code=201)
+
+        return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()
+
+
 # === Visual Workflow Designer (__DocState) ===================================
 
 WORKFLOW_COLORS = frozenset({"slate", "indigo", "amber", "emerald", "rose", "cyan"})
@@ -884,6 +955,77 @@ async def mutate_workflow_designer(request: Request):
                 return _error(request, 404, "NOT_FOUND", "Workflow state not found.")
             conn.commit()
             return _success(request, {"deleted": state_id})
+
+        return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()
+
+
+
+async def mutate_ops_console(request: Request):
+    from galaxy.core.runtime_services import (
+        AuditService,
+        EventOutboxService,
+        JobQueueService,
+        SessionService,
+    )
+
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+
+    action = body.get("action")
+    conn = connect_site(request.app.state.cfg)
+    site_key = request.app.state.cfg.identity.site_key
+    try:
+        if action == "verify_chain":
+            return _success(request, AuditService(conn, site_key=site_key).verify_chain())
+
+        if action == "revoke_session":
+            sid = str(body.get("id") or "").strip()
+            ok = SessionService(conn).revoke(sid)
+            if not ok:
+                return _error(request, 404, "NOT_FOUND", "Active session not found.")
+            AuditService(conn, site_key=site_key).append(
+                actor=principal, action="session.revoke", docname=sid,
+            )
+            return _success(request, {"revoked": sid})
+
+        if action == "append_audit":
+            entry = AuditService(conn, site_key=site_key).append(
+                actor=principal,
+                action=str(body.get("audit_action") or "manual.note"),
+                doctype=body.get("doctype"),
+                docname=body.get("docname"),
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+            )
+            return _success(request, entry, status_code=201)
+
+        if action == "publish_event":
+            ev = EventOutboxService(conn).publish(
+                event_type=str(body.get("event_type") or "system.ping"),
+                actor=principal,
+                aggregate_doctype=body.get("aggregate_doctype"),
+                aggregate_id=body.get("aggregate_id"),
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                commit=True,
+            )
+            return _success(request, ev, status_code=201)
+
+        if action == "enqueue_job":
+            job = JobQueueService(conn).enqueue(
+                job_type=str(body.get("job_type") or "system.noop"),
+                actor=principal,
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                idempotency_key=body.get("idempotency_key"),
+            )
+            return _success(request, job, status_code=201)
 
         return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
     finally:
@@ -1066,6 +1208,116 @@ async def mutate_user_permissions(request: Request):
             conn.execute('DELETE FROM "__User Permission" WHERE id = %s', (pid,))
             conn.commit()
             return _success(request, {"deleted": pid})
+
+        return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()
+
+
+# === Kernel v11 Ops Console: Sessions, Audit Chain, Outbox, Jobs =============
+
+def ops_console_page(request: Request):
+    denied = _guard_admin(request)
+    if denied:
+        return denied
+    js_path = (
+        Path(__file__).resolve().parent.parent / "static" / "ops-console.js"
+    )
+    return render("studio/ops_console.html", {
+        "user": get_session_user(request),
+        "csrf_token": _csrf_token(request),
+        "asset_version": js_path.stat().st_mtime_ns if js_path.exists() else 1,
+    })
+
+
+def ops_console_json(request: Request):
+    from galaxy.core.runtime_services import (
+        AuditService,
+        EventOutboxService,
+        JobQueueService,
+        SessionService,
+    )
+
+    denied = _guard_admin(request, redirect=False)
+    if denied:
+        return denied
+    conn = connect_site(request.app.state.cfg)
+    site_key = request.app.state.cfg.identity.site_key
+    try:
+        return _success(request, {
+            "sessions": SessionService(conn).list_active(),
+            "audit": AuditService(conn, site_key=site_key).list_recent(),
+            "events": EventOutboxService(conn).list_recent(),
+            "jobs": JobQueueService(conn).list_recent(),
+        })
+    finally:
+        conn.close()
+
+
+async def mutate_ops_console(request: Request):
+    from galaxy.core.runtime_services import (
+        AuditService,
+        EventOutboxService,
+        JobQueueService,
+        SessionService,
+    )
+
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+
+    action = body.get("action")
+    conn = connect_site(request.app.state.cfg)
+    site_key = request.app.state.cfg.identity.site_key
+    try:
+        if action == "verify_chain":
+            return _success(request, AuditService(conn, site_key=site_key).verify_chain())
+
+        if action == "revoke_session":
+            sid = str(body.get("id") or "").strip()
+            ok = SessionService(conn).revoke(sid)
+            if not ok:
+                return _error(request, 404, "NOT_FOUND", "Active session not found.")
+            AuditService(conn, site_key=site_key).append(
+                actor=principal, action="session.revoke", docname=sid,
+            )
+            return _success(request, {"revoked": sid})
+
+        if action == "append_audit":
+            entry = AuditService(conn, site_key=site_key).append(
+                actor=principal,
+                action=str(body.get("audit_action") or "manual.note"),
+                doctype=body.get("doctype"),
+                docname=body.get("docname"),
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+            )
+            return _success(request, entry, status_code=201)
+
+        if action == "publish_event":
+            ev = EventOutboxService(conn).publish(
+                event_type=str(body.get("event_type") or "system.ping"),
+                actor=principal,
+                aggregate_doctype=body.get("aggregate_doctype"),
+                aggregate_id=body.get("aggregate_id"),
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                commit=True,
+            )
+            return _success(request, ev, status_code=201)
+
+        if action == "enqueue_job":
+            job = JobQueueService(conn).enqueue(
+                job_type=str(body.get("job_type") or "system.noop"),
+                actor=principal,
+                payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                idempotency_key=body.get("idempotency_key"),
+            )
+            return _success(request, job, status_code=201)
 
         return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
     finally:
