@@ -107,7 +107,7 @@ BUILDER_TABS: list[dict] = [
                 "label": "Identity",
                 "fields": [
                     "name", "label", "application", "module", "namespace",
-                    "kind", "semantic_type",
+                    "kind", "semantic_type", "title_field",
                 ],
             },
             {

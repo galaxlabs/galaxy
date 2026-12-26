@@ -237,6 +237,7 @@
       child_doctype: "",
       relation_target: "",
       required: false,
+      nullable: true,
       unique: false,
       read_only: false,
       hidden: false,
