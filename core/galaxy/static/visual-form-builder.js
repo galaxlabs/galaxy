@@ -390,6 +390,14 @@
                       <span class="vfb-type-pill">${escapeHtml(field.fieldtype)}</span>
                       ${badges.join("")}
                     </div>
+                    ${
+                      field.fieldtype === "Table" || field.fieldtype === "Table MultiSelect"
+                        ? `<div class="vfb-child-preview">
+                            <div class="vfb-child-preview-head"><span>No.</span><span>Child Columns</span><span>${escapeHtml(field.options || "Target DocType")}</span></div>
+                            <div class="vfb-child-preview-empty">No Data (Child Table Preview)</div>
+                          </div>`
+                        : ""
+                    }
                   </div>
                 `;
               })
@@ -402,7 +410,13 @@
                   ${col.field ? `<button type="button" data-vfb-delete="${col.field._uid}" title="Remove column">×</button>` : ""}
                 </div>
                 <div class="vfb-column-body">
-                  ${itemsHtml || `<div class="vfb-drop-placeholder">Drop a field here</div>`}
+                  ${itemsHtml || `<div class="vfb-drop-placeholder">Choose a field below or drop here</div>`}
+                  <div class="vfb-quick-add">
+                    <select data-vfb-quick-add="${colInsertIdx}" aria-label="Add field to column ${colIdx + 1}">
+                      <option value="">+ Add field...</option>
+                      ${ALL_FIELD_TYPES.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("")}
+                    </select>
+                  </div>
                 </div>
               </div>
             `;
@@ -473,6 +487,9 @@
           <strong>${escapeHtml(field.label || field.fieldname)}</strong>
         </div>
         <button type="button" class="vfb-insp-del" data-vfb-delete="${field._uid}" title="Remove">Delete</button>
+      </div>
+      <div class="vfb-inspector-search-wrap">
+        <input type="search" class="vfb-search" data-vfb-insp-search placeholder="Search properties..." autocomplete="off" />
       </div>
       <div class="vfb-inspector-body">
         <label class="vfb-prop">
@@ -600,6 +617,28 @@
     state.search = event.target.value;
     const paletteBody = root.querySelector("[data-vfb-palette-body]");
     if (paletteBody) paletteBody.innerHTML = renderPalette();
+  });
+
+  // Inline canvas "+ Add field..." dropdown (no dragging needed)
+  root.addEventListener("change", (event) => {
+    const sel = event.target.closest("[data-vfb-quick-add]");
+    if (!sel || !sel.value) return;
+    const idx = Number.parseInt(sel.dataset.vfbQuickAdd, 10);
+    const newField = createFieldObject(sel.value);
+    insertFieldAt(newField, Number.isFinite(idx) ? idx : state.fields.length);
+  });
+
+  // Inspector "Search properties..." live filter
+  root.addEventListener("input", (event) => {
+    const inspSearch = event.target.closest("[data-vfb-insp-search]");
+    if (!inspSearch) return;
+    const q = (inspSearch.value || "").toLowerCase().trim();
+    const body = root.querySelector(".vfb-inspector-body");
+    if (!body) return;
+    body.querySelectorAll("label.vfb-prop, .vfb-prop-checks label").forEach((el) => {
+      const txt = (el.textContent || "").toLowerCase();
+      el.style.display = !q || txt.includes(q) ? "" : "none";
+    });
   });
 
   root.querySelector("[data-vfb-undo]")?.addEventListener("click", () => {
