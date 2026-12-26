@@ -11,6 +11,7 @@
 - **GitHub ریپو:** https://github.com/galaxlabs/GalaxyDigiLabs (`main` → کمٹس: `67623fa`, `b8892ef`, `8cb7c16`, **`f3cf4ec`**)
 - **VPS ہوسٹنگ:** Personal VPS (`~/frontends/galaxy-digilabs`، سروس `galaxy-digilabs-web.service`، پورٹ `127.0.0.1:3412`، `GALAXY_CMS_URL=https://pf.digigalaxy.cloud`)۔ تفصیلات صرف `C:/Users/Abdul Quddos/.agents/AGENTS.md` میں ہیں۔
 - **SSL اور Nginx:** Hostinger DNS کو Personal VPS پر منتقل کر دیا گیا، Let's Encrypt سرٹیفکیٹ لگا دیا (`2027-03-26` تک)، اور Chromium کے `net::ERR_SSL_PROTOCOL_ERROR` کو `platform.galaxydigilabs.com` والی TLS/cipher سیٹنگ (`ssl_ecdh_curve secp384r1`) لگا کر حل کر دیا۔ بیک اپ: `/etc/nginx/sites-available/galaxydigilabs.com.bak-ssl-20261226`۔
+  - **معلوم غیر فوری nginx warnings:** `nginx -t` کے دوران `sofa.digigalaxy.cloud`، `pf.digigalaxy.cloud` اور `book.digigalaxy.cloud` پر `conflicting server name` اور `videos.digigalaxy.cloud` پر `protocol options redefined` warnings آ رہے ہیں۔ آئندہ SSL/nginx تبدیلیوں میں دھیان رہے۔
 - **بیک اینڈ API فکس (`pf.digigalaxy.cloud`):** `gop/api.py` میں پرانے نام (`Galaxy Brand Settings` / `Galaxy Brand Product`) کو `Brand Settings` / `Brand Product` میں بدل کر `500` بگ حل کیا (`HTTP 200`، 9 پروڈکٹس + برانڈنگ لائیو)۔ بیک اپ: `api.py.bak-brand-fix-20261226`۔
   - **باقی تفاصیل:** یہ تبدیلی ابھی VPS پر `gop` ریپو میں **uncommitted** ہے (جہاں پہلے سے 516 dirty فائلیں ہیں)، اور `get_galaxy_brand_settings` میں `tagline` فی الحال **`null`** آ رہا ہے۔
 - **Vercel:** `galaxy-digilabs` پروجیکٹ حذف کر دیا اور لوکل `.vercel/` ہٹا دیا۔
@@ -23,13 +24,15 @@
 ## 2. تین نئی پرائیویٹ GitHub ریپوز بنائیں اور پش کیں ✅
 1. **`galaxlabs/galaxy-framework`** — https://github.com/galaxlabs/galaxy-framework
    - **صاف لوکل فولڈر:** `E:\Projects\galaxy-framework-clean` (247 فائلیں، 1.91 MB؛ `archive/`، `references/`، `services/`، `.zip`، `servers.local.md` سب نکال دیے گئے)
-   - **کمٹس:** `1688785` (صاف V1 بیس لائن)، `3ed99d0` (`docs/memory/` میں `AGENT_START_HERE.md` + یادداشتیں + انوینٹری + ماسٹر پلان)، `a6c38ba` (`core/pyproject.toml` میں `pydantic`, `python-multipart`, `httpx` شامل)، `234de38` (`session-status-2026-12-26.md`)۔
+   - **کمٹس:** `1688785` (صاف V1 بیس لائن)، `3ed99d0` (`docs/memory/` میں `AGENT_START_HERE.md` + یادداشتیں + انوینٹری + ماسٹر پلان)، `a6c38ba` (`core/pyproject.toml` میں `pydantic`, `python-multipart`, `httpx` شامل)، `234de38` (`session-status-2026-12-26.md`)، **`03d4c18`** (یہ مکمل ہینڈ آف دستاویز)۔
+   - **باقی تصدیق:** `pyproject.toml` فکس کے بعد نئے صاف فولڈر `E:\Projects\galaxy-framework-clean\core` میں `pytest` بیس لائن ابھی دوبارہ نہیں چلائی گئی۔
    - *(پرانا `E:\Projects\galaxy-framework\` حذف نہیں کیا گیا — صرف ریفرنس/آرکائیو ہے۔)*
 2. **`galaxlabs/platform-engine`** — https://github.com/galaxlabs/platform-engine
    - **لوکل فولڈر:** `E:\Projects\platform-engine` (لائیو `/opt/platform-engine` = `https://platform.galaxydigilabs.com/` سے صاف نقل، 51 فائلیں، `sites/` اور VPS IP ہٹا کر)
    - **کمٹ:** **`71f20da`** (`main`)۔
 3. **`galaxlabs/turath_library`** — https://github.com/galaxlabs/turath_library
    - **VPS مقام:** `~/dev-b/apps/turath_library` (`turath.digigalaxy.cloud`، 8 DocTypes + `api.py` + services + tests + `www/`)
+   - **لوکل کاپی:** ابھی `E:\Projects\` میں لوکل کلون موجود نہیں (صرف VPS + GitHub پر)۔
    - **کمٹ:** **`e5543e0`** (`develop`)۔
 
 ---
@@ -50,11 +53,9 @@
   - `references/` (`طب یونانی علمی اطلس - مکمل منصوبہ.md` + `subject_prompts/` کی 17 موضوعاتی پرامپٹ فائلیں)
   - `STATUS_CHECKLIST_FRAPPE.md`، `WORKER_INSTRUCTIONS_PHASE1_FRAPPE.md`
   - `library-platform/` (پرانا Django کوڈ، GitHub `galaxlabs/library-platform`، آخری کمٹ `e1e144f`؛ غیر کمٹ شدہ تبدیلیاں موجود ہیں — صرف حوالے کے لیے)
-  - *(نوٹ: پرانا `فریم ورک` فولڈر ابھی یہاں محفوظ ہے — اس کا خلاصہ `galaxy-framework-clean\docs\memory\framework-and-chat-memory.md` میں ہے، مالک جب چاہیں حذف کر سکتے ہیں۔)*
+  - *(نوٹ: پرانی کراس-پروجیکٹ فائلیں یہاں سے `E:\Projects\galaxy-framework-clean\docs\memory\` میں منتقل/rename کر دی گئی ہیں: `REFERENCE_MEMORY_FRAMEWORK_AND_CHAT.md` → `framework-and-chat-memory.md`، `INVENTORY_LOCAL_AND_VPS.md` → `inventory-local-and-vps.md`، `SESSION_STATUS_2026-12-26.md` → `session-status-2026-12-26.md`۔ پرانا `فریم ورک` فولڈر ابھی یہاں محفوظ ہے — مالک جب چاہیں حذف کر سکتے ہیں۔)*
 - **`E:\Projects\Madical platform\`** (میڈیکل / طب پروجیکٹ):
-  - `Road Map.txt` (سیکشن 23 شامل کیا اور نیا پتہ اپ ڈیٹ کیا)
-  - `clinic_assistant_design/` (10 ڈیزائن فائلیں، `clinic-assistant-platform-final` سے منتقل)
-  - `طب یونانی علمی اطلس - مکمل منصوبہ.md` (نقل)
+  - اصل ڈھانچہ (براہِ راست روٹ میں، الگ `clinic_assistant_design/` ذیلی فولڈر نہیں): `docs/`، `AGENTS.md`، `README.md`، `Road Map.txt` (سیکشن 23 شامل کیا)، اور `طب یونانی علمی اطلس - مکمل منصوبہ.md`۔
   - *(پرانا `E:\Projects\clinic-assistant-platform-final\` ابھی محفوظ ہے؛ مالک خود اسے حذف/آرکائیو کریں گے۔)*
 - **تقابل کا حتمی نتیجہ:** `gogal-studio` (Go) چیٹ ایپ (`Go + Flutter + Gogal Studio + libsignal/OpenMLS`) کے لیے الگ رہے گا؛ `galaxy-legacy` (ERPNext v16 beta) اور `galaxlabs/galaxy` (جون 2026) صرف آرکائیو ہیں۔
 
