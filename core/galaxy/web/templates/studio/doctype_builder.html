@@ -58,12 +58,34 @@
         {% for tab in builder_tabs %}<div class="tab-panel studio-panel" role="tabpanel" id="builder-panel-{{ tab.key }}" aria-labelledby="builder-tab-{{ tab.key }}"{% if (is_new_definition and tab.key != 'settings') or (not is_new_definition and not loop.first) %} hidden{% endif %}><fieldset{% if authority.mode == 'read_only' %} disabled{% endif %} class="studio-fieldset" aria-describedby="builder-read-only-reason">
           <div class="studio-panel-intro"><span>{{ '%02d'|format(loop.index) }}</span><div><p class="eyebrow">{{ tab.label }} configuration</p><h2>{{ tab.label }}</h2><p>{% if tab.preview %}Inspect the compiler-owned operational form structure generated from this definition.{% elif tab.cards %}Define field order, types, options, conditions, and presentation behavior.{% elif tab.grids %}Configure the {{ tab.grids|join(', ') }} collections owned by this DocType.{% else %}Configure the definition properties grouped under {{ tab.label|lower }}.{% endif %}</p></div></div>
           {% if tab.preview %}
-          <section class="form-section studio-preview" id="builder-section-form-preview" aria-labelledby="form-preview-title"><div class="builder-section-head"><div><p class="eyebrow">Compiler projection</p><h2 id="form-preview-title">Form layout preview</h2></div><span>{{ schema.layout.tabs|length }} tabs</span></div><p class="section-copy">This read-only map shows how the compiled operational form is organized. Tabs, sections, columns, and fields remain compiler-owned.</p>
-            <div class="layout-preview-tabs">
-              {% for layout_tab in schema.layout.tabs %}<article class="layout-preview-tab"><header><span>Tab {{ loop.index }}</span><strong>{{ layout_tab.label }}</strong><small>{{ layout_tab.sections|length }} sections</small></header><div class="layout-preview-sections">
-                {% for section in layout_tab.sections %}<section><div class="layout-section-title"><span aria-hidden="true"></span><strong>{{ section.label }}</strong></div><div class="layout-columns">{% for column in section.columns %}<div><small>Column {{ loop.index }}</small>{% for item in column.children %}{% set cf = (all_fields|selectattr('fieldname', 'equalto', item.fieldname)|first) %}<span title="{{ item.fieldname }}">{{ cf.label if cf else item.fieldname }}</span>{% else %}<em>Empty column</em>{% endfor %}</div>{% endfor %}</div></section>{% endfor %}
-              </div></article>{% endfor %}
+          <section class="form-section studio-preview vfb-shell" id="builder-section-form-preview" aria-labelledby="form-preview-title" data-visual-form-builder>
+            <div class="vfb-toolbar">
+              <div>
+                <p class="eyebrow">Frappe 16-inspired visual studio</p>
+                <h2 id="form-preview-title">Visual Form Builder</h2>
+              </div>
+              <div class="vfb-toolbar-actions">
+                <span class="vfb-count-pill" data-vfb-field-count>{{ definition.fields|length }} fields</span>
+                <button type="button" class="btn btn-secondary vfb-btn-sm" data-vfb-undo disabled title="Undo last layout change">Undo</button>
+                <button type="button" class="btn btn-secondary vfb-btn-sm" data-vfb-sync title="Reload from Fields tab">Sync</button>
+              </div>
             </div>
+            <div class="vfb-workbench">
+              <aside class="vfb-palette" aria-label="Field palette">
+                <input type="search" class="vfb-search" data-vfb-search placeholder="Search field types..." aria-label="Search field types" />
+                <div class="vfb-palette-body" data-vfb-palette-body></div>
+              </aside>
+              <div class="vfb-canvas" data-vfb-canvas-body></div>
+              <aside class="vfb-inspector" data-vfb-inspector-body aria-label="Field property inspector"></aside>
+            </div>
+            <details class="vfb-compiled-details">
+              <summary>Form layout preview — compiled snapshot ({{ schema.layout.tabs|length }} tabs)</summary>
+              <div class="layout-preview-tabs">
+                {% for layout_tab in schema.layout.tabs %}<article class="layout-preview-tab"><header><span>Tab {{ loop.index }}</span><strong>{{ layout_tab.label }}</strong><small>{{ layout_tab.sections|length }} sections</small></header><div class="layout-preview-sections">
+                  {% for section in layout_tab.sections %}<section><div class="layout-section-title"><span aria-hidden="true"></span><strong>{{ section.label }}</strong></div><div class="layout-columns">{% for column in section.columns %}<div><small>Column {{ loop.index }}</small>{% for item in column.children %}{% set cf = (all_fields|selectattr('fieldname', 'equalto', item.fieldname)|first) %}<span title="{{ item.fieldname }}">{{ cf.label if cf else item.fieldname }}</span>{% else %}<em>Empty column</em>{% endfor %}</div>{% endfor %}</div></section>{% endfor %}
+                </div></article>{% endfor %}
+              </div>
+            </details>
           </section>
           {% endif %}
           {% for section in tab.sections or [] %}<section class="form-section builder-property-section" id="builder-section-{{ section.key }}"><div class="builder-section-head"><div><p class="eyebrow">Property group</p><h2>{{ section.label }}</h2></div><span>{{ section.fields|length }} properties</span></div><div class="builder-fields-grid grid gap-x-6 gap-y-1 md:grid-cols-2 xl:grid-cols-3">{% for fieldname in section.fields %}{% set field = (all_fields|selectattr('fieldname', 'equalto', fieldname)|first) %}{% if field and not field.hidden and field.category != 'layout' %}<div data-builder-property="{{ field.fieldname }}" class="builder-property">{{ controls.scalar_field(field, definition.get(field.fieldname), true, 'DocType') }}</div>{% endif %}{% endfor %}</div></section>{% endfor %}
@@ -82,4 +104,4 @@
   </div>
 </form>
 {% endblock %}
-{% block scripts %}<script id="galaxy-builder-definition" type="application/json">{{ definition|tojson }}</script><script src="/static/doctype-builder.js?v={{ builder_asset_version }}" defer></script>{% endblock %}
+{% block scripts %}<script id="galaxy-builder-definition" type="application/json">{{ definition|tojson }}</script><script src="/static/doctype-builder.js?v={{ builder_asset_version }}" defer></script><script src="/static/visual-form-builder.js?v={{ builder_asset_version }}" defer></script>{% endblock %}
