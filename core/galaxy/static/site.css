@@ -969,6 +969,14 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 
 /* === Frappe 16-style Collapsible Sidebar (.gx-*) === */
 .galaxy-shell { display: flex; min-height: calc(100vh - 60px); max-width: 100%; overflow-x: clip; }
+/* Frappe v16-style 2-layer sidebar: 48px persistent icon rail + 210px collapsible panel */
+.gx-rail { width: 48px; flex: 0 0 48px; background: #f8fafc; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; position: sticky; top: 60px; height: calc(100vh - 60px); z-index: 20; }
+.gx-rail-btn { appearance: none; border: 0; background: transparent; width: 34px; height: 34px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: #475569; font-size: 16px; cursor: pointer; text-decoration: none; transition: background .12s, color .12s; }
+.gx-rail-btn:hover { background: #e2e8f0; color: #0f172a; }
+.gx-rail-sep { width: 22px; height: 1px; background: #e2e8f0; margin: 4px 0; }
+.gx-rail-spacer { flex: 1; }
+.gx-rail-avatar { width: 30px; height: 30px; border-radius: 999px; background: #4f46e5; color: #ffffff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-top: 2px; }
+.galaxy-shell.is-sidebar-collapsed .gx-sidebar { display: none; }
 .gx-sidebar { width: 224px; flex: 0 0 224px; border-right: 1px solid #e2e8f0; background: #fff; padding: 12px 10px; transition: width .18s ease, flex-basis .18s ease; }
 .galaxy-shell.is-sidebar-collapsed .gx-sidebar { width: 62px; flex-basis: 62px; }
 .gx-sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 10px; border-bottom: 1px solid #f1f5f9; margin-bottom: 10px; }

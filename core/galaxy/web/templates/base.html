@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Galaxy{% endblock %}</title>
   <link rel="stylesheet" href="/static/tailwind.css?v=20261226b">
-  <link rel="stylesheet" href="/static/site.css?v=20261227f">
+  <link rel="stylesheet" href="/static/site.css?v=20261227g">
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-950 antialiased {% block body_class %}{% endblock %}">
   {% if user %}
@@ -53,10 +53,24 @@
   </header>
   {% endif %}
   {% if user %}<div class="galaxy-shell" data-galaxy-shell>
+    <aside class="gx-rail" aria-label="Quick icon rail">
+      <a class="gx-rail-btn" href="/" title="Home / Dashboard" aria-label="Home">⌂</a>
+      <button type="button" class="gx-rail-btn" data-cmd-open title="Search (Ctrl+K)" aria-label="Search">⌕</button>
+      <div class="gx-rail-sep" aria-hidden="true"></div>
+      <a class="gx-rail-btn" href="/records" title="Records" aria-label="Records">▤</a>
+      <a class="gx-rail-btn" href="/records/DocType" title="DocTypes" aria-label="DocTypes">◫</a>
+      <a class="gx-rail-btn" href="/studio/apps" title="Apps &amp; Modules" aria-label="Apps and Modules">⊞</a>
+      <a class="gx-rail-btn" href="/studio/doctypes/new" title="New DocType" aria-label="New DocType">＋</a>
+      <a class="gx-rail-btn" href="/studio/permissions" title="Permissions" aria-label="Permissions">⛨</a>
+      <a class="gx-rail-btn" href="/studio/workflows" title="Workflows" aria-label="Workflows">⑂</a>
+      <a class="gx-rail-btn" href="/studio/ops" title="Ops &amp; Audit" aria-label="Ops and Audit">◉</a>
+      <div class="gx-rail-spacer"></div>
+      <button type="button" class="gx-rail-btn gx-rail-toggle" data-sidebar-toggle aria-expanded="true" title="Collapse sidebar">«</button>
+      <span class="gx-rail-avatar" title="Signed in as {{ user }}">{{ user[:1]|upper }}</span>
+    </aside>
     <aside class="gx-sidebar" aria-label="Workspace sidebar">
       <div class="gx-sidebar-head">
         <span class="gx-sidebar-title">Desk</span>
-        <button type="button" class="gx-sidebar-toggle" data-sidebar-toggle aria-expanded="true" title="Collapse sidebar">«</button>
       </div>
       <nav class="gx-sidebar-nav">
         <details class="gx-nav-group" open>
