@@ -42,3 +42,162 @@ class DefaultAuthorizationPolicy:
 
     def writable_fields(self, context, bundle) -> tuple[str, ...]:
         return bundle.writable_fields if self._trusted(context) else ()
+
+
+_ACTION_TO_PERM_COL = {
+    "read": '"read"',
+    "list": '"read"',
+    "get": '"read"',
+    "write": '"write"',
+    "update": '"write"',
+    "edit": '"write"',
+    "create": '"create"',
+    "insert": '"create"',
+    "delete": '"delete"',
+    "remove": '"delete"',
+    "submit": "submit",
+    "cancel": "cancel",
+    "amend": "amend",
+    "export": "export",
+    "import": '"import"',
+    "share": "share",
+    "print": "print",
+}
+
+
+class RoleBasedAuthorizationPolicy:
+    """RBAC + if_owner + Frappe-style User Permission scoping policy.
+
+    Evaluates:
+      1. System / Administrator -> allow.
+      2. Roles from ``__User Role`` (+ ``All`` for authenticated users, ``Guest`` otherwise).
+      3. ``__DocPerm`` rule for ``(doctype, roles, action)`` (default-deny).
+      4. ``if_owner`` restriction when document is supplied.
+      5. ``__User Permission`` row-level scoping (e.g. Company / Branch / Region / Client):
+         - When a document IS the ``allow_doctype`` itself, its ``name``/``id`` must be in allowed values.
+         - When a document has a Link field pointing to ``allow_doctype``, that field's value must be in allowed values.
+    """
+
+    def __init__(self, conn: Any) -> None:
+        self._conn = conn
+
+    @staticmethod
+    def _trusted(context: DocumentContext) -> bool:
+        return context.system or context.principal == "Administrator"
+
+    def user_roles(self, principal: str) -> tuple[str, ...]:
+        if not principal or principal == "Guest":
+            return ("Guest",)
+        rows = self._conn.execute(
+            'SELECT role_name FROM "__User Role" WHERE user_name = %s',
+            (principal,),
+        ).fetchall()
+        roles = {r["role_name"] if isinstance(r, dict) else r[0] for r in rows}
+        roles.add("All")
+        return tuple(sorted(roles))
+
+    def user_permissions(self, principal: str, doctype: str) -> dict[str, set[str]]:
+        """Return ``{allow_doctype: {for_value, ...}}`` applicable to ``doctype``."""
+        if not principal or principal == "Guest":
+            return {}
+        rows = self._conn.execute(
+            'SELECT allow_doctype, for_value, applicable_for, apply_to_all_doctypes '
+            'FROM "__User Permission" '
+            'WHERE user_name = %s AND enabled = TRUE',
+            (principal,),
+        ).fetchall()
+        scoped: dict[str, set[str]] = {}
+        for row in rows:
+            allow_dt = row["allow_doctype"] if isinstance(row, dict) else row[0]
+            for_val = row["for_value"] if isinstance(row, dict) else row[1]
+            app_for = row["applicable_for"] if isinstance(row, dict) else row[2]
+            apply_all = row["apply_to_all_doctypes"] if isinstance(row, dict) else row[3]
+            if apply_all or (app_for and app_for == doctype):
+                scoped.setdefault(allow_dt, set()).add(str(for_val))
+        return scoped
+
+    @staticmethod
+    def _doc_value(document: Any, key: str) -> Any:
+        if document is None:
+            return None
+        if isinstance(document, dict):
+            return document.get(key)
+        return getattr(document, key, None)
+
+    def _passes_user_permissions(
+        self, principal: str, bundle: CompiledMetaBundle, document: Any
+    ) -> bool:
+        if document is None:
+            return True
+        scoped = self.user_permissions(principal, bundle.name)
+        if not scoped:
+            return True
+
+        # 1. Direct restriction on the DocType itself (e.g. allow=Company on Company)
+        if bundle.name in scoped:
+            allowed = scoped[bundle.name]
+            doc_name = self._doc_value(document, "name") or self._doc_value(document, "id")
+            if doc_name is None or str(doc_name) not in allowed:
+                return False
+
+        # 2. Link-field restrictions (e.g. allow=Branch on Invoice.branch)
+        for field in bundle.fields:
+            if getattr(field, "fieldtype", None) not in ("Link",):
+                continue
+            target = getattr(field, "relation_target", None) or getattr(field, "options", None)
+            if target and target in scoped:
+                val = self._doc_value(document, field.fieldname)
+                if val is not None and str(val) not in scoped[target]:
+                    return False
+        return True
+
+    def authorize(
+        self,
+        context: DocumentContext,
+        action: str,
+        bundle: CompiledMetaBundle,
+        document: Any = None,
+    ) -> bool:
+        if self._trusted(context):
+            return True
+        col = _ACTION_TO_PERM_COL.get(action.lower())
+        if not col:
+            return False
+        roles = self.user_roles(context.principal)
+        if not roles:
+            return False
+        placeholders = ", ".join("%s" for _ in roles)
+        rows = self._conn.execute(
+            f'SELECT {col} AS allowed, if_owner '
+            f'FROM "__DocPerm" '
+            f'WHERE parent_doctype = %s AND role IN ({placeholders}) AND {col} = TRUE',
+            (bundle.name, *roles),
+        ).fetchall()
+        if not rows:
+            return False
+
+        # At least one matching role rule must satisfy if_owner
+        owner_ok = False
+        for row in rows:
+            if_owner = row["if_owner"] if isinstance(row, dict) else row[1]
+            if not if_owner:
+                owner_ok = True
+                break
+            doc_owner = self._doc_value(document, "owner")
+            if document is None or doc_owner == context.principal:
+                owner_ok = True
+                break
+        if not owner_ok:
+            return False
+
+        return self._passes_user_permissions(context.principal, bundle, document)
+
+    def readable_fields(self, context: DocumentContext, bundle: CompiledMetaBundle) -> tuple[str, ...]:
+        if self._trusted(context):
+            return bundle.readable_fields
+        return bundle.readable_fields if self.authorize(context, "read", bundle) else ()
+
+    def writable_fields(self, context: DocumentContext, bundle: CompiledMetaBundle) -> tuple[str, ...]:
+        if self._trusted(context):
+            return bundle.writable_fields
+        return bundle.writable_fields if self.authorize(context, "write", bundle) else ()

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Users, Roles & Permissions - Galaxy Studio{% endblock %}
+{% block body_class %}studio-page{% endblock %}
+{% block main_class %}max-w-[1600px]!{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/">Home</a><span aria-hidden="true">/</span>
+  <a href="/studio/permissions">Permissions</a><span aria-hidden="true">/</span>
+  <span aria-current="page">Users &amp; User Permissions</span>
+</nav>
+
+<header class="studio-head">
+  <div class="studio-identity">
+    <span class="studio-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M3 19c0-3 2.7-5.5 6-5.5s6 2.5 6 5.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="17" cy="9" r="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M16.5 14c2.5 0 4.5 1.8 4.5 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </span>
+    <div>
+      <div class="studio-kicker"><span>Galaxy Core</span><span aria-hidden="true">·</span><span>RBAC &amp; Row Scoping</span></div>
+      <h1>Users, Roles &amp; User Permissions</h1>
+      <p>Manage users, role assignments, and Frappe-style record scoping (Company, Branch, Region, Client) backed by <code>__Role</code>, <code>__User Role</code>, and <code>__User Permission</code>.</p>
+    </div>
+  </div>
+  <div class="studio-head-actions">
+    <span class="pm-status-pill" data-up-status>Ready</span>
+    <a class="btn btn-secondary" href="/studio/permissions">Permission Matrix</a>
+  </div>
+</header>
+
+<section class="studio-metrics" aria-label="Core access summary">
+  <div><span class="metric-icon metric-indigo" aria-hidden="true">U</span><span><small>Users</small><strong data-up-stat-users>0</strong></span></div>
+  <div><span class="metric-icon metric-cyan" aria-hidden="true">R</span><span><small>Roles</small><strong data-up-stat-roles>0</strong></span></div>
+  <div><span class="metric-icon metric-violet" aria-hidden="true">S</span><span><small>User Permissions</small><strong data-up-stat-perms>0</strong></span></div>
+  <div><span class="metric-icon metric-emerald" aria-hidden="true">✓</span><span><small>Engine</small><strong>RBAC v10</strong></span></div>
+</section>
+
+<section class="pm-panel" data-user-permissions data-csrf-token="{{ csrf_token }}">
+  <div class="up-tabs" role="tablist">
+    <button type="button" class="up-tab is-active" data-up-tab="users">Users</button>
+    <button type="button" class="up-tab" data-up-tab="roles">Roles</button>
+    <button type="button" class="up-tab" data-up-tab="perms">User Permissions</button>
+  </div>
+
+  <!-- TAB 1: USERS -->
+  <div data-up-panel="users">
+    <div class="pm-toolbar">
+      <input type="search" class="pm-input" data-up-search-users placeholder="Search users..." />
+      <button type="button" class="btn" data-up-toggle-form="user">+ New User</button>
+    </div>
+    <div class="pm-add-bar" data-up-form="user" hidden>
+      <input type="text" class="pm-input" data-up-u-name placeholder="Username (e.g. ali)" />
+      <input type="text" class="pm-input" data-up-u-full placeholder="Full name" />
+      <input type="email" class="pm-input" data-up-u-email placeholder="Email" />
+      <input type="password" class="pm-input" data-up-u-pass placeholder="Password (min 8 chars)" />
+      <button type="button" class="btn" data-up-create-user>Create</button>
+    </div>
+    <div class="pm-table-wrap">
+      <table class="pm-table">
+        <thead><tr><th>User</th><th>Full Name</th><th>Email</th><th>Status</th><th>Assigned Roles</th><th>Add Role</th></tr></thead>
+        <tbody data-up-users-body></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 2: ROLES -->
+  <div data-up-panel="roles" hidden>
+    <div class="pm-toolbar">
+      <input type="search" class="pm-input" data-up-search-roles placeholder="Search roles..." />
+      <button type="button" class="btn" data-up-toggle-form="role">+ New Role</button>
+    </div>
+    <div class="pm-add-bar" data-up-form="role" hidden>
+      <input type="text" class="pm-input" data-up-r-name placeholder="Role name (e.g. Branch Manager)" />
+      <input type="text" class="pm-input" data-up-r-desc placeholder="Description" />
+      <label class="wf-check"><input type="checkbox" data-up-r-desk checked /> Desk Access</label>
+      <button type="button" class="btn" data-up-create-role>Create</button>
+    </div>
+    <div class="pm-table-wrap">
+      <table class="pm-table">
+        <thead><tr><th>Role</th><th>Description</th><th>Type</th><th>Desk</th><th>Actions</th></tr></thead>
+        <tbody data-up-roles-body></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 3: USER PERMISSIONS -->
+  <div data-up-panel="perms" hidden>
+    <div class="pm-toolbar">
+      <input type="search" class="pm-input" data-up-search-perms placeholder="Search user, DocType, or value..." />
+      <button type="button" class="btn" data-up-toggle-form="perm">+ Add User Permission</button>
+    </div>
+    <div class="pm-add-bar" data-up-form="perm" hidden>
+      <select class="pm-select" data-up-p-user aria-label="User"></select>
+      <select class="pm-select" data-up-p-allow aria-label="Allow DocType"></select>
+      <input type="text" class="pm-input" data-up-p-val placeholder="For Value (e.g. Lahore Branch)" />
+      <select class="pm-select" data-up-p-for aria-label="Applicable For">
+        <option value="">All DocTypes</option>
+      </select>
+      <label class="wf-check"><input type="checkbox" data-up-p-default /> Default</label>
+      <button type="button" class="btn" data-up-create-perm>Save</button>
+    </div>
+    <div class="pm-table-wrap">
+      <table class="pm-table">
+        <thead><tr><th>User</th><th>Allow DocType</th><th>For Value</th><th>Applicable For</th><th>Default</th><th>Enabled</th><th>Actions</th></tr></thead>
+        <tbody data-up-perms-body></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="/static/user-permissions.js?v={{ asset_version }}" defer></script>
+{% endblock %}
