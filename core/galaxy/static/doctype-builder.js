@@ -122,6 +122,11 @@
       if (name) name.disabled = true;
     }
     draftId = data.id;
+    if (window.location.pathname.startsWith("/studio/doctypes/drafts/")) {
+      window.history.replaceState({}, "", `/studio/doctypes/drafts/${encodeURIComponent(data.id)}`);
+    } else if (isNew) {
+      window.history.replaceState({}, "", `/studio/doctypes/drafts/${encodeURIComponent(data.id)}`);
+    }
     setState("saved", "Draft saved");
     showResult({draft: data}, "Draft saved");
     return data;
