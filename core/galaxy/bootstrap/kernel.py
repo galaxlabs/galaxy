@@ -972,6 +972,53 @@ KERNEL_MIGRATIONS: list[tuple[int, str, str]] = [
             ADD COLUMN IF NOT EXISTS allow_on_submit BOOLEAN NOT NULL DEFAULT FALSE;
         """,
     ),
+    (
+        13,
+        "core_print_formats_and_parts_registry",
+        """
+        -- 01: Print Format Builder (Frappe 16-inspired visual PDF/print layouts)
+        CREATE TABLE IF NOT EXISTS "__Print Format" (
+            id                  UUID PRIMARY KEY,
+            name                TEXT NOT NULL UNIQUE,
+            doctype             TEXT NOT NULL,
+            page_size           TEXT NOT NULL DEFAULT 'A4',
+            orientation         TEXT NOT NULL DEFAULT 'portrait',
+            is_default          BOOLEAN NOT NULL DEFAULT FALSE,
+            enabled             BOOLEAN NOT NULL DEFAULT TRUE,
+            header_html         TEXT NOT NULL DEFAULT '',
+            footer_html         TEXT NOT NULL DEFAULT '',
+            layout_json         TEXT NOT NULL DEFAULT '[]',
+            custom_css          TEXT NOT NULL DEFAULT '',
+            owner               TEXT NOT NULL DEFAULT 'Administrator',
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+            modified_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS "idx_print_format_doctype"
+            ON "__Print Format" (doctype, is_default);
+
+        -- 02: Parts & Apps Registry (D-12 / D-16)
+        CREATE TABLE IF NOT EXISTS "__Part Registry" (
+            id                  UUID PRIMARY KEY,
+            part_id             TEXT NOT NULL UNIQUE,
+            kind                TEXT NOT NULL,
+            title               TEXT NOT NULL,
+            version             TEXT NOT NULL DEFAULT '0.1.0',
+            license             TEXT NOT NULL DEFAULT 'Proprietary',
+            status              TEXT NOT NULL DEFAULT 'draft',
+            capabilities_json   TEXT NOT NULL DEFAULT '[]',
+            dependencies_json   TEXT NOT NULL DEFAULT '[]',
+            test_pass_rate      INTEGER NOT NULL DEFAULT 0,
+            enabled             BOOLEAN NOT NULL DEFAULT FALSE,
+            checksum_sha256     TEXT,
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+            modified_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+            CHECK (kind IN ('kernel_part','app','doctype_pack','widget','storage_adapter','connector','skill')),
+            CHECK (status IN ('draft','tested','certified','deprecated','retired'))
+        );
+        CREATE INDEX IF NOT EXISTS "idx_part_registry_kind_status"
+            ON "__Part Registry" (kind, status);
+        """,
+    ),
 ]
 
 

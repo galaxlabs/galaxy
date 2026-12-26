@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Print Format Builder - Galaxy Studio{% endblock %}
+{% block body_class %}studio-page{% endblock %}
+{% block main_class %}max-w-[1600px]!{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/">Home</a><span aria-hidden="true">/</span>
+  <span aria-current="page">Print Format Builder</span>
+</nav>
+
+<header class="studio-head">
+  <div class="studio-identity">
+    <span class="studio-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M6 9V4h12v5M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v6H6v-6Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+    </span>
+    <div>
+      <div class="studio-kicker"><span>Galaxy Studio</span><span aria-hidden="true">·</span><span>PDF &amp; Print Layouts</span></div>
+      <h1>Print Format Builder</h1>
+      <p>Design reusable print layouts (A4, Letter, Thermal 80mm) stored in <code>__Print Format</code> with live paper preview.</p>
+    </div>
+  </div>
+  <div class="studio-head-actions">
+    <span class="pm-status-pill" data-pf-status>Ready</span>
+    <button type="button" class="btn btn-secondary" data-pf-print>Print Preview</button>
+    <button type="button" class="btn" data-pf-new>+ New Format</button>
+  </div>
+</header>
+
+<section class="pm-panel" data-print-builder data-csrf-token="{{ csrf_token }}">
+  <div class="pf-layout">
+    <aside class="pf-list">
+      <div class="gx-nav-label">Saved Formats</div>
+      <div data-pf-list-items class="pf-list-items"></div>
+    </aside>
+    <div class="pf-editor">
+      <div class="wf-editor-grid">
+        <label class="vfb-prop"><span>Format Name</span><input type="text" data-pf-input="name" placeholder="e.g. Standard Invoice" /></label>
+        <label class="vfb-prop"><span>DocType</span><select data-pf-input="doctype"></select></label>
+        <label class="vfb-prop">
+          <span>Page Size</span>
+          <select data-pf-input="page_size">
+            <option value="A4">A4</option>
+            <option value="Letter">Letter</option>
+            <option value="A5">A5</option>
+            <option value="Thermal 80mm">Thermal 80mm</option>
+          </select>
+        </label>
+        <label class="vfb-prop">
+          <span>Orientation</span>
+          <select data-pf-input="orientation">
+            <option value="portrait">Portrait</option>
+            <option value="landscape">Landscape</option>
+          </select>
+        </label>
+      </div>
+      <label class="vfb-prop" style="margin-top:10px;"><span>Header HTML / Text</span><textarea rows="2" data-pf-input="header_html" placeholder="Company Name · Invoice"></textarea></label>
+      <label class="vfb-prop" style="margin-top:10px;"><span>Fields (comma-separated fieldnames)</span><input type="text" data-pf-input="fields_csv" placeholder="name, customer, total_amount, status" /></label>
+      <label class="vfb-prop" style="margin-top:10px;"><span>Footer HTML / Text</span><textarea rows="2" data-pf-input="footer_html" placeholder="Thank you for your business."></textarea></label>
+      <div class="wf-editor-actions">
+        <label class="wf-check" style="margin-right:auto;"><input type="checkbox" data-pf-input="is_default" /> Default for DocType</label>
+        <button type="button" class="pm-act-btn pm-act-del" data-pf-delete hidden>Delete</button>
+        <button type="button" class="btn" data-pf-save>Save Format</button>
+      </div>
+      <div class="pf-sheet-wrap">
+        <div class="pf-sheet" data-pf-preview></div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="/static/print-format-builder.js?v={{ asset_version }}" defer></script>
+{% endblock %}

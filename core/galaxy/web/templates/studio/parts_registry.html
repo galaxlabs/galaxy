@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Parts & Apps Registry - Galaxy Studio{% endblock %}
+{% block body_class %}studio-page{% endblock %}
+{% block main_class %}max-w-[1600px]!{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/">Home</a><span aria-hidden="true">/</span>
+  <span aria-current="page">Parts &amp; Apps Registry</span>
+</nav>
+
+<header class="studio-head">
+  <div class="studio-identity">
+    <span class="studio-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 3 4 7v10l8 4 8-4V7l-8-4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4 7l8 4 8-4M12 11v10" stroke="currentColor" stroke-width="1.7"/></svg>
+    </span>
+    <div>
+      <div class="studio-kicker"><span>Galaxy Core v13</span><span aria-hidden="true">·</span><span>D-12 / D-16 Registry</span></div>
+      <h1>Apps &amp; Parts Registry</h1>
+      <p>Versioned apps, connectors, adapters, widgets, and skills stored in <code>__Part Registry</code>. Certification enforces the <strong>100% test pass</strong> rule.</p>
+    </div>
+  </div>
+  <div class="studio-head-actions">
+    <span class="pm-status-pill" data-reg-status>Ready</span>
+    <button type="button" class="btn" data-reg-toggle>+ Register Part</button>
+  </div>
+</header>
+
+<section class="studio-metrics" aria-label="Registry summary">
+  <div><span class="metric-icon metric-indigo" aria-hidden="true">P</span><span><small>Total Parts</small><strong data-reg-stat-total>0</strong></span></div>
+  <div><span class="metric-icon metric-emerald" aria-hidden="true">✓</span><span><small>Certified (100%)</small><strong data-reg-stat-cert>0</strong></span></div>
+  <div><span class="metric-icon metric-cyan" aria-hidden="true">A</span><span><small>Enabled</small><strong data-reg-stat-enabled>0</strong></span></div>
+  <div><span class="metric-icon metric-violet" aria-hidden="true">R</span><span><small>Rule</small><strong>100% Pass</strong></span></div>
+</section>
+
+<section class="pm-panel" data-parts-registry data-csrf-token="{{ csrf_token }}">
+  <div class="pm-add-bar" data-reg-form hidden>
+    <input type="text" class="pm-input" data-reg-id placeholder="Part ID (e.g. app.maktaba_ilmia)" />
+    <select class="pm-select" data-reg-kind>
+      <option value="app">app</option>
+      <option value="kernel_part">kernel_part</option>
+      <option value="doctype_pack">doctype_pack</option>
+      <option value="widget">widget</option>
+      <option value="storage_adapter">storage_adapter</option>
+      <option value="connector">connector</option>
+      <option value="skill">skill</option>
+    </select>
+    <input type="text" class="pm-input" data-reg-title placeholder="Display title" />
+    <input type="text" class="pm-input" data-reg-ver value="0.1.0" placeholder="SemVer" style="width:95px;" />
+    <input type="text" class="pm-input" data-reg-lic value="Proprietary" placeholder="SPDX License" style="width:120px;" />
+    <input type="number" class="pm-input" data-reg-pass min="0" max="100" value="0" placeholder="Tests %" style="width:90px;" />
+    <button type="button" class="btn" data-reg-create>Register</button>
+  </div>
+
+  <div class="pm-table-wrap">
+    <table class="pm-table">
+      <thead><tr><th>Part ID</th><th>Kind</th><th>Title</th><th>Version</th><th>License</th><th>Tests %</th><th>Status</th><th>Enabled</th><th>Actions</th></tr></thead>
+      <tbody data-reg-tbody></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="/static/parts-registry.js?v={{ asset_version }}" defer></script>
+{% endblock %}

@@ -766,6 +766,7 @@ async def mutate_permission_matrix(request: Request):
 
 
 
+
 async def mutate_ops_console(request: Request):
     from galaxy.core.runtime_services import (
         AuditService,
@@ -834,6 +835,7 @@ async def mutate_ops_console(request: Request):
         return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
     finally:
         conn.close()
+
 
 
 # === Visual Workflow Designer (__DocState) ===================================
@@ -985,6 +987,7 @@ async def mutate_workflow_designer(request: Request):
 
 
 
+
 async def mutate_ops_console(request: Request):
     from galaxy.core.runtime_services import (
         AuditService,
@@ -1053,6 +1056,7 @@ async def mutate_ops_console(request: Request):
         return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
     finally:
         conn.close()
+
 
 
 # === Core Access Console: Users, Roles & User Permissions (Kernel v10) =======
@@ -1237,6 +1241,7 @@ async def mutate_user_permissions(request: Request):
         conn.close()
 
 
+
 # === Kernel v11 Ops Console: Sessions, Audit Chain, Outbox, Jobs =============
 
 def ops_console_page(request: Request):
@@ -1341,6 +1346,224 @@ async def mutate_ops_console(request: Request):
                 idempotency_key=body.get("idempotency_key"),
             )
             return _success(request, job, status_code=201)
+
+        return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()
+
+
+# === Kernel v13: Print Format Builder ========================================
+
+def print_format_builder_page(request: Request):
+    denied = _guard_admin(request)
+    if denied:
+        return denied
+    js_path = Path(__file__).resolve().parent.parent / "static" / "print-format-builder.js"
+    return render("studio/print_format_builder.html", {
+        "user": get_session_user(request),
+        "csrf_token": _csrf_token(request),
+        "asset_version": js_path.stat().st_mtime_ns if js_path.exists() else 1,
+    })
+
+
+def print_formats_json(request: Request):
+    denied = _guard_admin(request, redirect=False)
+    if denied:
+        return denied
+    conn = connect_site(request.app.state.cfg)
+    try:
+        doctypes = [r["name"] for r in conn.execute('SELECT name FROM "__DocType" ORDER BY name').fetchall()]
+        formats = [
+            dict(r) for r in conn.execute(
+                'SELECT id::text AS id, name, doctype, page_size, orientation, is_default, '
+                'header_html, footer_html, layout_json, custom_css '
+                'FROM "__Print Format" ORDER BY doctype, name'
+            ).fetchall()
+        ]
+        return _success(request, {"doctypes": doctypes, "formats": formats})
+    finally:
+        conn.close()
+
+
+async def mutate_print_formats(request: Request):
+    import uuid
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+    action = body.get("action")
+    conn = connect_site(request.app.state.cfg)
+    try:
+        if action == "create":
+            name = str(body.get("name") or "").strip()
+            doctype = str(body.get("doctype") or "").strip()
+            if not name or not doctype:
+                return _error(request, 400, "INVALID_INPUT", "name and doctype are required.")
+            fid = str(uuid.uuid4())
+            conn.execute(
+                'INSERT INTO "__Print Format" '
+                '(id, name, doctype, page_size, orientation, is_default, header_html, footer_html, layout_json, owner) '
+                'VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)',
+                (
+                    fid, name, doctype,
+                    str(body.get("page_size") or "A4"),
+                    str(body.get("orientation") or "portrait"),
+                    bool(body.get("is_default")),
+                    str(body.get("header_html") or ""),
+                    str(body.get("footer_html") or ""),
+                    str(body.get("layout_json") or "[]"),
+                    principal,
+                ),
+            )
+            conn.commit()
+            row = conn.execute(
+                'SELECT id::text AS id, name, doctype, page_size, orientation, is_default, '
+                'header_html, footer_html, layout_json FROM "__Print Format" WHERE id = %s', (fid,)
+            ).fetchone()
+            return _success(request, dict(row), status_code=201)
+
+        if action == "update":
+            fid = str(body.get("id") or "").strip()
+            if not fid:
+                return _error(request, 400, "INVALID_INPUT", "id is required.")
+            conn.execute(
+                'UPDATE "__Print Format" SET name=%s, doctype=%s, page_size=%s, orientation=%s, '
+                'is_default=%s, header_html=%s, footer_html=%s, layout_json=%s, modified_at=now() '
+                'WHERE id=%s',
+                (
+                    str(body.get("name") or "").strip(),
+                    str(body.get("doctype") or "").strip(),
+                    str(body.get("page_size") or "A4"),
+                    str(body.get("orientation") or "portrait"),
+                    bool(body.get("is_default")),
+                    str(body.get("header_html") or ""),
+                    str(body.get("footer_html") or ""),
+                    str(body.get("layout_json") or "[]"),
+                    fid,
+                ),
+            )
+            conn.commit()
+            row = conn.execute(
+                'SELECT id::text AS id, name, doctype, page_size, orientation, is_default, '
+                'header_html, footer_html, layout_json FROM "__Print Format" WHERE id = %s', (fid,)
+            ).fetchone()
+            if not row:
+                return _error(request, 404, "NOT_FOUND", "Print format not found.")
+            return _success(request, dict(row))
+
+        if action == "delete":
+            fid = str(body.get("id") or "").strip()
+            conn.execute('DELETE FROM "__Print Format" WHERE id = %s', (fid,))
+            conn.commit()
+            return _success(request, {"deleted": fid})
+
+        return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()
+
+
+# === Kernel v13: Apps & Parts Registry (D-12 / D-16) =========================
+
+PART_KINDS = frozenset({"kernel_part", "app", "doctype_pack", "widget", "storage_adapter", "connector", "skill"})
+
+
+def parts_registry_page(request: Request):
+    denied = _guard_admin(request)
+    if denied:
+        return denied
+    js_path = Path(__file__).resolve().parent.parent / "static" / "parts-registry.js"
+    return render("studio/parts_registry.html", {
+        "user": get_session_user(request),
+        "csrf_token": _csrf_token(request),
+        "asset_version": js_path.stat().st_mtime_ns if js_path.exists() else 1,
+    })
+
+
+def parts_registry_json(request: Request):
+    denied = _guard_admin(request, redirect=False)
+    if denied:
+        return denied
+    conn = connect_site(request.app.state.cfg)
+    try:
+        rows = conn.execute(
+            'SELECT part_id, kind, title, version, license, status, test_pass_rate, enabled, created_at '
+            'FROM "__Part Registry" ORDER BY kind, part_id'
+        ).fetchall()
+        return _success(request, {"parts": [dict(r) for r in rows]})
+    finally:
+        conn.close()
+
+
+async def mutate_parts_registry(request: Request):
+    import uuid
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+    action = body.get("action")
+    conn = connect_site(request.app.state.cfg)
+    try:
+        if action == "register":
+            part_id = str(body.get("part_id") or "").strip()
+            kind = str(body.get("kind") or "app").strip()
+            title = str(body.get("title") or part_id).strip()
+            if not part_id or kind not in PART_KINDS:
+                return _error(request, 400, "INVALID_INPUT", "Valid part_id and kind are required.")
+            pass_rate = max(0, min(100, int(body.get("test_pass_rate") or 0)))
+            status = "tested" if pass_rate == 100 else "draft"
+            conn.execute(
+                'INSERT INTO "__Part Registry" (id, part_id, kind, title, version, license, status, test_pass_rate) '
+                'VALUES (%s, %s, %s, %s, %s, %s, %s, %s)',
+                (str(uuid.uuid4()), part_id, kind, title, str(body.get("version") or "0.1.0"),
+                 str(body.get("license") or "Proprietary"), status, pass_rate),
+            )
+            conn.commit()
+            return _success(request, {"part_id": part_id, "status": status, "test_pass_rate": pass_rate}, status_code=201)
+
+        if action == "certify":
+            part_id = str(body.get("part_id") or "").strip()
+            row = conn.execute(
+                'SELECT test_pass_rate, status FROM "__Part Registry" WHERE part_id = %s', (part_id,)
+            ).fetchone()
+            if not row:
+                return _error(request, 404, "NOT_FOUND", "Part not found.")
+            if int(row["test_pass_rate"]) < 100:
+                return _error(request, 400, "CERTIFICATION_BLOCKED", "D-16 rule: 100% test pass rate is required to certify a part.")
+            conn.execute(
+                'UPDATE "__Part Registry" SET status = \'certified\', modified_at = now() WHERE part_id = %s',
+                (part_id,),
+            )
+            conn.commit()
+            return _success(request, {"part_id": part_id, "status": "certified"})
+
+        if action == "toggle":
+            part_id = str(body.get("part_id") or "").strip()
+            enabled = bool(body.get("enabled"))
+            conn.execute(
+                'UPDATE "__Part Registry" SET enabled = %s, modified_at = now() WHERE part_id = %s',
+                (enabled, part_id),
+            )
+            conn.commit()
+            return _success(request, {"part_id": part_id, "enabled": enabled})
+
+        if action == "retire":
+            part_id = str(body.get("part_id") or "").strip()
+            conn.execute(
+                'UPDATE "__Part Registry" SET status = \'retired\', enabled = FALSE, modified_at = now() WHERE part_id = %s',
+                (part_id,),
+            )
+            conn.commit()
+            return _success(request, {"part_id": part_id, "status": "retired"})
 
         return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
     finally:
