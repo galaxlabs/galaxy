@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ doctype }} Records - Galaxy{% endblock %}
+{% block content %}
+<nav class="mb-4 flex items-center gap-2 text-sm text-slate-600" aria-label="Breadcrumb">
+  <a class="font-medium text-galaxy-700" href="/records">Records</a><span>/</span><span>{{ doctype }}</span>
+</nav>
+<header class="record-head mb-6 flex flex-col gap-5 border-b border-slate-200 pb-6 lg:flex-row lg:items-end lg:justify-between">
+  <div>
+    <p class="page-kicker mb-2 text-xs font-bold tracking-[0.16em] text-galaxy-700 uppercase">Client-side rendered list</p>
+    <h1 class="m-0 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">{{ doctype }}</h1>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a class="btn btn-secondary inline-flex items-center justify-center border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 no-underline" href="/records/{{ doctype }}/new">New</a>
+    <a class="btn btn-secondary inline-flex items-center justify-center border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 no-underline" href="/records/{{ doctype }}">Server view</a>
+  </div>
+</header>
+<div id="galaxy-list-container" data-galaxy-list data-doctype="{{ doctype }}" data-records='{{ records|tojson }}'></div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/galaxy-model.js" defer></script>
+<script src="/static/galaxy-list.js" defer></script>
+{% endblock %}

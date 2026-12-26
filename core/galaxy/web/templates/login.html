@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Sign in - Galaxy{% endblock %}
+{% block body_class %}login-page{% endblock %}
+{% block main_class %}auth-main{% endblock %}
+{% block content %}
+<div class="auth-shell">
+  <section class="auth-story" aria-labelledby="auth-story-title">
+    <div class="auth-brand"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M4.3 9.1c2.2-3.8 6.5-6 10.1-4.9 3.2 1 5.3 4.4 4.6 7.5-.8 3.7-5.1 6.7-9.7 6.6-3.8-.1-6.6-2.2-6.4-4.4.2-2.1 3.2-3.5 6.8-3.2 4.8.5 8.2 3.6 7.4 6.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><div><strong>Galaxy</strong><small>Framework</small></div></div>
+    <div class="auth-story-copy"><p class="auth-eyebrow">Metadata-driven workspace</p><h1 id="auth-story-title">Build business systems<br>with clarity and control.</h1><p>One secure workspace for operational records, metadata design, and governed framework changes.</p></div>
+    <div class="auth-principles" aria-label="Framework principles">
+      <div><span class="auth-principle-icon auth-icon-indigo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5h14v14H5zM9 5v14M5 10h14" stroke="currentColor" stroke-width="1.6"/></svg></span><span><strong>Metadata first</strong><small>One definition across runtime surfaces</small></span></div>
+      <div><span class="auth-principle-icon auth-icon-emerald" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v5c0 4.5 2.8 8.1 7 10 4.2-1.9 7-5.5 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.6"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.6"/></svg></span><span><strong>Governed by default</strong><small>Permissions, drafts, and migrations</small></span></div>
+      <div><span class="auth-principle-icon auth-icon-cyan" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16M8 4v16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span><strong>HTML first</strong><small>Fast, accessible, progressively enhanced</small></span></div>
+    </div>
+    <footer class="auth-story-footer"><span><i aria-hidden="true"></i>Workspace isolated</span><span>Galaxy Framework 0.1</span></footer>
+  </section>
+
+  <section class="auth-panel" aria-labelledby="login-title">
+    <div class="auth-panel-inner">
+      <div class="auth-mobile-brand"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M4.3 9.1c2.2-3.8 6.5-6 10.1-4.9 3.2 1 5.3 4.4 4.6 7.5-.8 3.7-5.1 6.7-9.7 6.6-3.8-.1-6.6-2.2-6.4-4.4.2-2.1 3.2-3.5 6.8-3.2 4.8.5 8.2 3.6 7.4 6.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><strong>Galaxy</strong></div>
+      <div class="auth-heading"><p class="auth-eyebrow">Welcome back</p><h2 id="login-title">Sign in to Galaxy</h2><p>Enter your system-user credentials to continue.</p></div>
+
+      <div class="auth-site" aria-label="Current workspace"><span class="auth-site-mark" aria-hidden="true">{{ site[:1]|upper }}</span><span><small>Current workspace</small><strong>{{ site }}</strong></span><i title="Workspace available"><span class="sr-only">Workspace available</span></i></div>
+
+      {% if error %}<div class="auth-error" role="alert"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v6M12 17v.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><div><strong>Sign-in unsuccessful</strong><p>{{ error }}</p></div></div>{% endif %}
+
+      <form class="auth-form" method="post" action="/login">
+        <div class="auth-field"><label for="login-username">Username</label><div class="auth-input"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="login-username" type="text" name="username" value="{{ username }}" placeholder="Administrator" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus required></div></div>
+        <div class="auth-field"><label for="login-password">Password</label><div class="auth-input"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="login-password" type="password" name="password" placeholder="Enter your password" autocomplete="current-password" required></div></div>
+        <button type="submit" class="btn auth-submit">Sign in securely<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 18 6-6-6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </form>
+
+      <div class="auth-security"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.8 8.1 7 10 4.2-1.9 7-5.5 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.6"/><path d="M9 12h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><p><strong>Your password stays private.</strong><span>Galaxy verifies a one-way password hash and never stores or displays the original password.</span></p></div>
+      <p class="auth-help">Need access or a password reset? Contact your site administrator.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

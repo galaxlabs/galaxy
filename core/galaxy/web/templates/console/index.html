@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Console - Galaxy{% endblock %}
+{% block content %}
+<h1>Operations Console</h1>
+<p class="muted">Read-only operations status. No shell, no raw SQL (FD012).</p>
+
+<div class="panel">
+  <h2>Health</h2>
+  <p><a class="btn-link" href="/console/health" target="_blank">/console/health</a>
+     &nbsp; <a class="btn-link" href="/console/status" target="_blank">/console/status</a></p>
+</div>
+
+<div class="panel">
+  <h2>Runtime</h2>
+  <table>
+    <tbody>
+      <tr><th>Site</th><td>{{ user }}</td></tr>
+      <tr><th>Kernel schema version</th><td>{{ kernel_version }}</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="panel">
+  <h2>Users</h2>
+  <table>
+    <thead><tr><th>Name</th><th>Full Name</th><th>Email</th><th>Admin</th><th>Enabled</th><th>Last Login</th></tr></thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.name }}</td>
+        <td>{{ u.full_name or "" }}</td>
+        <td>{{ u.email or "" }}</td>
+        <td>{{ "yes" if u.is_administrator else "no" }}</td>
+        <td>{{ "yes" if u.enabled else "no" }}</td>
+        <td>{{ u.last_login_at or "" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="panel">
+  <h2>Installed Applications</h2>
+  <table>
+    <thead><tr><th>Name</th><th>Version</th><th>Installed</th></tr></thead>
+    <tbody>
+      {% for app in applications %}
+      <tr>
+        <td>{{ app.name }}</td>
+        <td>{{ app.version }}</td>
+        <td>{{ "yes" if app.installed else "no" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="panel">
+  <h2>DocTypes (compiled)</h2>
+  <table>
+    <thead><tr><th>Name</th><th>Kind</th><th>Effective Hash</th></tr></thead>
+    <tbody>
+      {% for dt in doctypes %}
+      <tr>
+        <td>{{ dt.doctype }}</td>
+        <td>{{ dt.kind }}</td>
+        <td><code>{{ dt.effective_metadata_hash[:12] }}...</code></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="panel">
+  <h2>Migration Records</h2>
+  <table>
+    <thead><tr><th>Migration ID</th><th>DocType</th><th>Risk</th><th>Status</th><th>Executed At</th></tr></thead>
+    <tbody>
+      {% for m in migrations %}
+      <tr>
+        <td><code>{{ m.migration_id }}</code></td>
+        <td>{{ m.doctype or "" }}</td>
+        <td>{{ m.risk_level }}</td>
+        <td>{{ m.status }}</td>
+        <td>{{ m.executed_at or m.created_at or "" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@source "../../web/templates/**/*.html";
+@source "../desk-form.js";
+@source "../list-view.js";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-galaxy-50: #f5f7ff;
+  --color-galaxy-100: #e9edff;
+  --color-galaxy-200: #d5dcff;
+  --color-galaxy-500: #5268e5;
+  --color-galaxy-600: #4054c7;
+  --color-galaxy-700: #3545a4;
+  --color-galaxy-900: #1e245f;
+  --color-ink-950: #151926;
+  --color-ink-700: #3d4557;
+  --color-ink-500: #697386;
+  --color-line: #e4e8ef;
+}

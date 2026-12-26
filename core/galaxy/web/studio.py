@@ -1,0 +1,586 @@
+"""Universal DocType Builder and durable draft endpoints."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from pathlib import Path
+
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+
+from galaxy.database import connect_site
+from galaxy.db import default_registry
+from galaxy.document import DocumentNotFoundError, DocumentPermissionError
+from galaxy.migration import MigrationService
+from galaxy.model.compiler import CHILD_SYSTEM_FIELD_DEFS, COMMON_SYSTEM_FIELD_DEFS
+from galaxy.model.meta_authoring_service import (
+    MetadataActivationError,
+    MetadataAuthoringError,
+    MetadataAuthoringService,
+    MetadataDraftConflictError,
+)
+from galaxy.model.meta_service import MetaService
+from galaxy.web.auth import get_session_user
+from galaxy.web.console import _guard_admin
+from galaxy.web.deskdata import DeskData
+from galaxy.web.resource_api import (
+    _body,
+    _csrf_token,
+    _error,
+    _guard,
+    _request_id,
+    _success,
+)
+from galaxy.web.templating import render
+
+
+def doctype_layout_preview_page(request: Request):
+    """Standalone static design reference of Frappe's DocType form layout."""
+    conn = connect_site(request.app.state.cfg)
+    try:
+        data = DeskData(
+            conn,
+            identity=request.app.state.cfg.identity,
+            principal=get_session_user(request) or "",
+        )
+        data.doctype_bundle("DocType")  # auth + metadata sanity check
+    except (KeyError, DocumentNotFoundError, DocumentPermissionError):
+        return render(
+            "desk/not_found.html",
+            {"message": "DocType metadata not available"},
+            status_code=404,
+        )
+    finally:
+        conn.close()
+    html = Path(__file__).resolve().parent.parent / "web" / "templates" / "studio" / "doctype_layout_preview.html"
+    from starlette.responses import HTMLResponse
+    return HTMLResponse(html.read_text(encoding="utf-8"))
+
+# Frappe-style authoring grouping (reference 12-UI:88). Presentation-only:
+# it maps the canonical DocType schema fields onto Frappe's real 10-tab layout
+# (Form, Permissions, Naming, Settings, Fields, Actions, Links, States, Web View,
+# Connections).  Tabs with no Galaxy equivalent field show useful read-only
+# content (e.g. Form = compiled layout preview, Connections = link summary).
+BUILDER_TABS: list[dict] = [
+    {
+        "key": "form",
+        "label": "Form",
+        "preview": True,
+        "sections": [],
+    },
+    {
+        "key": "permissions",
+        "label": "Permissions",
+        "sections": [
+            {
+                "key": "api",
+                "label": "API Exposure",
+                "fields": [
+                    "api_exposure", "portal_exposure",
+                    "allow_guest_read", "allow_guest_create",
+                ],
+            },
+        ],
+        "grids": ["permissions"],
+    },
+    {
+        "key": "naming",
+        "label": "Naming",
+        "sections": [
+            {
+                "key": "naming",
+                "label": "Naming",
+                "fields": [
+                    "identity_strategy", "business_name_strategy",
+                    "business_name_pattern", "business_name_mutable",
+                    "title_field", "image_field",
+                ],
+            },
+        ],
+    },
+    {
+        "key": "settings",
+        "label": "Settings",
+        "sections": [
+            {
+                "key": "identity",
+                "label": "Identity",
+                "fields": [
+                    "name", "label", "application", "module", "namespace",
+                    "kind", "semantic_type",
+                ],
+            },
+            {
+                "key": "appearance",
+                "label": "Appearance",
+                "fields": ["icon", "color_token"],
+            },
+            {
+                "key": "behavior",
+                "label": "Behavior",
+                "fields": [
+                    "quick_entry", "allow_import", "allow_export",
+                    "track_changes", "audit_mode", "revision_mode",
+                ],
+            },
+            {
+                "key": "sorting",
+                "label": "Sorting & Views",
+                "fields": [
+                    "default_sort_field", "default_sort_order",
+                    "search_fields", "default_view",
+                ],
+            },
+        ],
+    },
+    {
+        "key": "fields",
+        "label": "Fields",
+        "cards": "fields",
+    },
+    {
+        "key": "actions",
+        "label": "Actions",
+        "grids": ["actions"],
+    },
+    {
+        "key": "links",
+        "label": "Links",
+        "grids": ["links"],
+    },
+    {
+        "key": "states",
+        "label": "States",
+        "grids": ["states"],
+    },
+    {
+        "key": "web_view",
+        "label": "Web View",
+        "sections": [],
+        "grids": ["views"],
+    },
+    {
+        "key": "connections",
+        "label": "Connections",
+        "sections": [
+            {
+                "key": "storage",
+                "label": "Storage",
+                "fields": [
+                    "storage_mode", "table_name", "storage_connector",
+                    "is_child", "is_single", "is_tree",
+                ],
+            },
+            {
+                "key": "versions",
+                "label": "Versions",
+                "fields": ["schema_version", "metadata_version"],
+            },
+            {
+                "key": "lifecycle",
+                "label": "Lifecycle",
+                "fields": [
+                    "lifecycle_mode", "is_submittable", "allow_amend",
+                    "posting_policy", "cancellation_policy",
+                    "deletion_policy", "retention_policy",
+                ],
+            },
+        ],
+        "grids": ["indexes", "constraints"],
+    },
+]
+
+BUILDER_GRID_FIELDS = {
+    fieldname for tab in BUILDER_TABS for fieldname in tab.get("grids", ())
+}
+
+
+def _builder_data(request: Request, definition: str) -> dict:
+    conn = connect_site(request.app.state.cfg)
+    try:
+        data = DeskData(
+            conn,
+            identity=request.app.state.cfg.identity,
+            principal=get_session_user(request) or "",
+        )
+        schema_bundle = data.doctype_bundle("DocType")
+        definition_doc = data.record(schema_bundle, definition)
+        child_bundles = data.child_bundles(schema_bundle)
+        schema = deepcopy(data.bundle_dict(schema_bundle))
+        children = {
+            fieldname: deepcopy(data.bundle_dict(child))
+            for fieldname, child in child_bundles.items()
+        }
+
+        # A disabled fieldset is the authority boundary in this first slice.
+        # Clear presentation locks so immutable properties still use their
+        # normal input widgets and can be inspected consistently.
+        for field in schema["fields"] + schema["standard_fields"]:
+            field["read_only"] = False
+            field["immutable"] = False
+        for child in children.values():
+            for field in child["fields"] + child["standard_fields"]:
+                field["read_only"] = False
+                field["immutable"] = False
+
+        version = conn.execute(
+            'SELECT source_app, source_app_version, metadata_version, '
+            'metadata_hash FROM "__Metadata Version" WHERE doctype = %s',
+            (definition,),
+        ).fetchone()
+        source_app = version["source_app"] if version else None
+        authority = {
+            "mode": "draft",
+            "source_owned": bool(source_app),
+            "source_app": source_app,
+            "can_save_draft": True,
+            "can_preview": True,
+            "can_apply": False,
+            "reason": (
+                "Draft and preview are available. Source-owned metadata can only "
+                "be activated through an approved application upgrade."
+                if source_app else
+                "Draft and preview are available. Apply remains disabled until "
+                "approval and activation checks pass."
+            ),
+        }
+        return {
+            "schema": schema,
+            "definition": data.jsonable(definition_doc),
+            "child_bundles": children,
+            "authority": authority,
+            "version": data.jsonable(dict(version)) if version else {},
+        }
+    finally:
+        conn.close()
+
+
+def _new_builder_data(request: Request) -> dict:
+    conn = connect_site(request.app.state.cfg)
+    try:
+        data = DeskData(
+            conn,
+            identity=request.app.state.cfg.identity,
+            principal=get_session_user(request) or "",
+        )
+        schema_bundle = data.doctype_bundle("DocType")
+        child_bundles = data.child_bundles(schema_bundle)
+        schema = deepcopy(data.bundle_dict(schema_bundle))
+        children = {
+            fieldname: deepcopy(data.bundle_dict(child))
+            for fieldname, child in child_bundles.items()
+        }
+        for field in schema["fields"] + schema["standard_fields"]:
+            field["read_only"] = False
+            field["immutable"] = False
+        for child in children.values():
+            for field in child["fields"] + child["standard_fields"]:
+                field["read_only"] = False
+                field["immutable"] = False
+        definition = {
+            "name": "",
+            "label": "",
+            "application": "Galaxy Core",
+            "module": "Core",
+            "kind": "master",
+            "storage_mode": "table",
+            "table_name": "",
+            "schema_version": 1,
+            "metadata_version": 1,
+            "identity_strategy": "uuid",
+            "business_name_strategy": "manual",
+            "default_sort_order": "asc",
+            "lifecycle_mode": "simple",
+            "deletion_policy": "restrict",
+            "api_exposure": "private",
+            "portal_exposure": "private",
+            "fields": [],
+            **{collection: [] for collection in (
+                "permissions", "actions", "links", "states", "views",
+                "indexes", "constraints",
+            )},
+        }
+        authority = {
+            "mode": "draft",
+            "source_owned": False,
+            "source_app": None,
+            "can_save_draft": True,
+            "can_preview": True,
+            "can_apply": True,
+            "reason": (
+                "Create a site-owned definition as an immutable draft. "
+                "Activation is available only for a current additive Class A preview."
+            ),
+        }
+        return {
+            "schema": schema,
+            "definition": definition,
+            "child_bundles": children,
+            "authority": authority,
+            "version": {"metadata_hash": ""},
+            "is_new_definition": True,
+            "draft_id": "",
+            "system_fields": list(COMMON_SYSTEM_FIELD_DEFS.values()),
+        }
+    finally:
+        conn.close()
+
+
+def doctype_builder_page(request: Request):
+    denied = _guard_admin(request)
+    if denied:
+        return denied
+    definition = request.path_params["definition"]
+    try:
+        context = _builder_data(request, definition)
+    except (KeyError, DocumentNotFoundError, DocumentPermissionError):
+        return render(
+            "desk/not_found.html",
+            {"message": f"DocType definition {definition!r} not found"},
+            status_code=404,
+        )
+    return render("studio/doctype_builder.html", {
+        "user": get_session_user(request),
+        "csrf_token": _csrf_token(request),
+        "builder_tabs": BUILDER_TABS,
+        "builder_asset_version": (
+            Path(__file__).resolve().parent.parent
+            / "static" / "doctype-builder.js"
+        ).stat().st_mtime_ns,
+        **context,
+    })
+
+
+def new_doctype_builder_page(request: Request):
+    denied = _guard_admin(request)
+    if denied:
+        return denied
+    conn = connect_site(request.app.state.cfg)
+    try:
+        applications = [dict(row) for row in conn.execute(
+            'SELECT name, label FROM "__Application" WHERE enabled = TRUE ORDER BY label'
+        ).fetchall()]
+        modules = [dict(row) for row in conn.execute(
+            'SELECT name, label, application FROM "__Module Def" '
+            'WHERE enabled = TRUE ORDER BY label'
+        ).fetchall()]
+    finally:
+        conn.close()
+    return render("studio/doctype_quick_entry.html", {
+        "user": get_session_user(request),
+        "csrf_token": _csrf_token(request),
+        "applications": applications,
+        "modules": modules,
+    })
+
+
+def doctype_draft_builder_page(request: Request):
+    denied = _guard_admin(request)
+    if denied:
+        return denied
+    conn, service = _authoring_service(request)
+    try:
+        draft = service.get_draft(request.path_params["draft_id"])
+    except MetadataAuthoringError:
+        return render(
+            "desk/not_found.html", {"message": "DocType draft not found"},
+            status_code=404,
+        )
+    finally:
+        conn.close()
+    if not draft["base_metadata_hash"].startswith("absent:"):
+        return render(
+            "desk/not_found.html", {"message": "New DocType draft not found"},
+            status_code=404,
+        )
+    context = _new_builder_data(request)
+    context.update({
+        "definition": draft["definition"],
+        "draft_id": draft["id"],
+        "system_fields": list(COMMON_SYSTEM_FIELD_DEFS.values()) + (
+            list(CHILD_SYSTEM_FIELD_DEFS.values())
+            if draft["definition"].get("is_child") else []
+        ),
+    })
+    return render("studio/doctype_builder.html", {
+        "user": get_session_user(request),
+        "csrf_token": _csrf_token(request),
+        "builder_tabs": BUILDER_TABS,
+        "builder_asset_version": (
+            Path(__file__).resolve().parent.parent
+            / "static" / "doctype-builder.js"
+        ).stat().st_mtime_ns,
+        **context,
+    })
+
+
+def doctype_builder_json(request: Request):
+    denied = _guard_admin(request, redirect=False)
+    if denied:
+        return denied
+    definition = request.path_params["definition"]
+    try:
+        return JSONResponse({"success": True, "data": _builder_data(
+            request, definition
+        )})
+    except (KeyError, DocumentNotFoundError, DocumentPermissionError):
+        return JSONResponse({"success": False, "error": {
+            "code": "NOT_FOUND",
+            "message": f"DocType definition {definition!r} not found",
+        }}, status_code=404)
+
+
+def _authoring_service(request: Request):
+    conn = connect_site(request.app.state.cfg)
+    meta = MetaService(conn, request.app.state.cfg.identity)
+    migration = MigrationService(
+        meta,
+        default_registry().create_engine(request.app.state.cfg),
+        request.app.state.cfg.identity,
+    )
+    return conn, MetadataAuthoringService(
+        conn, request.app.state.cfg.identity, migration
+    )
+
+
+async def save_doctype_draft(request: Request):
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+        definition = body.get("definition")
+        expected = body.get("expected_metadata_hash")
+        if not isinstance(definition, dict) or not isinstance(expected, str):
+            raise MetadataAuthoringError(
+                "definition and expected_metadata_hash are required"
+            )
+        conn, service = _authoring_service(request)
+        try:
+            draft = service.save_draft(
+                request.path_params["definition"], definition,
+                expected_metadata_hash=expected, principal=principal,
+                request_id=_request_id(request),
+            )
+            return _success(request, draft, status_code=201)
+        finally:
+            conn.close()
+    except MetadataDraftConflictError as exc:
+        return _error(request, 409, "METADATA_CONFLICT", str(exc))
+    except (MetadataAuthoringError, ValueError) as exc:
+        return _error(request, 400, "INVALID_METADATA", str(exc))
+
+
+async def save_new_doctype_draft(request: Request):
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+        definition = body.get("definition")
+        if not isinstance(definition, dict):
+            raise MetadataAuthoringError("definition is required")
+        conn, service = _authoring_service(request)
+        try:
+            draft = service.save_new_draft(
+                definition,
+                principal=principal,
+                request_id=_request_id(request),
+            )
+            return _success(request, draft, status_code=201)
+        finally:
+            conn.close()
+    except MetadataDraftConflictError as exc:
+        return _error(request, 409, "METADATA_CONFLICT", str(exc))
+    except (MetadataAuthoringError, ValueError) as exc:
+        return _error(request, 400, "INVALID_METADATA", str(exc))
+
+
+def list_doctype_drafts(request: Request):
+    denied = _guard_admin(request, redirect=False)
+    if denied:
+        return denied
+    conn, service = _authoring_service(request)
+    try:
+        return _success(request, service.list_drafts())
+    finally:
+        conn.close()
+
+
+async def delete_doctype_draft(request: Request):
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        conn, service = _authoring_service(request)
+        try:
+            draft = service.reject_draft(
+                request.path_params["draft_id"], principal=principal,
+                request_id=_request_id(request),
+            )
+            return _success(request, draft)
+        finally:
+            conn.close()
+    except (MetadataAuthoringError, ValueError) as exc:
+        return _error(request, 400, "DRAFT_DELETE_BLOCKED", str(exc))
+
+
+async def preview_doctype_draft(request: Request):
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+        draft_id = body.get("draft_id")
+        if not isinstance(draft_id, str):
+            raise MetadataAuthoringError("draft_id is required")
+        conn, service = _authoring_service(request)
+        try:
+            preview = service.preview(
+                draft_id, principal=principal,
+                request_id=_request_id(request),
+            )
+            return _success(request, preview)
+        finally:
+            conn.close()
+    except MetadataDraftConflictError as exc:
+        return _error(request, 409, "METADATA_CONFLICT", str(exc))
+    except (MetadataAuthoringError, ValueError) as exc:
+        return _error(request, 400, "INVALID_METADATA", str(exc))
+
+
+async def activate_doctype_draft(request: Request):
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+        draft_id = body.get("draft_id")
+        plan_hash = body.get("plan_hash")
+        if not isinstance(draft_id, str) or not isinstance(plan_hash, str):
+            raise MetadataAuthoringError("draft_id and plan_hash are required")
+        conn, service = _authoring_service(request)
+        try:
+            result = service.activate_new(
+                draft_id,
+                expected_plan_hash=plan_hash,
+                principal=principal,
+                request_id=_request_id(request),
+            )
+            return _success(request, result)
+        finally:
+            conn.close()
+    except MetadataDraftConflictError as exc:
+        return _error(request, 409, "METADATA_CONFLICT", str(exc))
+    except (MetadataActivationError, MetadataAuthoringError, ValueError) as exc:
+        return _error(request, 400, "ACTIVATION_BLOCKED", str(exc))

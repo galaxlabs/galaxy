@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}New DocType - Galaxy{% endblock %}
+{% block body_class %}studio-page quick-entry-page{% endblock %}
+{% block main_class %}max-w-5xl!{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/records/DocType">DocTypes</a><span aria-hidden="true">/</span><span aria-current="page">New</span></nav>
+<section class="quick-entry-shell" aria-labelledby="quick-entry-title">
+  <header class="quick-entry-head"><span class="studio-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5h14v14H5zM9 5v14M5 10h14" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="15" r="2" fill="currentColor"/></svg></span><div><p class="eyebrow">Galaxy Studio</p><h1 id="quick-entry-title">Create a DocType</h1><p>Set its identity and core behavior. Fields are added after creation.</p></div></header>
+  <form data-doctype-quick-entry data-csrf-token="{{ csrf_token }}">
+    <div class="quick-entry-grid">
+      <label><span>Name <b>*</b></span><input name="name" required maxlength="140" autocomplete="off" autofocus><small>The permanent metadata identity, for example Sales Order.</small></label>
+      <label><span>Application <b>*</b></span><select name="application" required>{% for app in applications %}<option value="{{ app.name }}"{% if app.name == 'Galaxy Core' %} selected{% endif %}>{{ app.label or app.name }}</option>{% endfor %}</select></label>
+      <label><span>Module <b>*</b></span><select name="module" required>{% for module in modules %}<option value="{{ module.name }}" data-application="{{ module.application }}"{% if module.name == 'Core' %} selected{% endif %}>{{ module.label or module.name }}</option>{% endfor %}</select></label>
+    </div>
+    <fieldset class="quick-entry-options"><legend>DocType features</legend>
+      <label><input type="checkbox" name="is_submittable"><span><strong>Submittable</strong><small>Uses draft, submitted, and cancelled states.</small></span></label>
+      <label><input type="checkbox" name="track_changes"><span><strong>Track changes</strong><small>Includes changes in the audit metadata contract.</small></span></label>
+      <label><input type="checkbox" name="quick_entry"><span><strong>Quick entry</strong><small>Allows a reduced record-creation experience later.</small></span></label>
+      <label><input type="checkbox" name="is_child"><span><strong>Child table</strong><small>Rows are written only through a parent document.</small></span></label>
+      <label><input type="checkbox" name="is_single"><span><strong>Single</strong><small>Stores one configuration document.</small></span></label>
+      <label><input type="checkbox" name="is_tree"><span><strong>Tree</strong><small>Declares hierarchical document behavior.</small></span></label>
+      <label><input type="checkbox" name="is_virtual"><span><strong>Virtual</strong><small>Uses a provider instead of a physical table.</small></span></label>
+    </fieldset>
+    <p class="quick-entry-error" data-quick-entry-error role="alert" hidden></p>
+    <footer><a class="btn btn-secondary" href="/records/DocType">Cancel</a><button class="btn" type="submit">Create and add fields</button></footer>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/doctype-quick-entry.js" defer></script>{% endblock %}

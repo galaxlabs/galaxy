@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Galaxy{% endblock %}
+{% block body_class %}dashboard-page{% endblock %}
+{% block content %}
+<section class="dashboard-hero" aria-labelledby="dashboard-title">
+  <div>
+    <p class="eyebrow">System overview</p>
+    <h1 id="dashboard-title">Dashboard</h1>
+    <p class="hero-copy">Your framework workspace for applications, metadata, and runtime operations.</p>
+  </div>
+  <div class="hero-actions">
+    <a class="btn btn-secondary" href="/console">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h3l2-5 4 10 2-5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Runtime status
+    </a>
+    <a class="btn" href="/records">
+      Browse records
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 18 6-6-6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+</section>
+
+<section class="stat-grid" aria-label="Workspace metrics">
+  <a class="stat stat-indigo" href="#applications-panel">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 4h6v6H5zM13 4h6v6h-6zM5 12h6v8H5zM13 12h6v8h-6z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+    <span><span class="stat-value">{{ stats.applications }}</span><span class="stat-label">Applications</span></span>
+  </a>
+  <a class="stat stat-blue" href="/records/Module%20Def">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m4 12 8 4.5 8-4.5M4 16.5l8 4.5 8-4.5" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+    <span><span class="stat-value">{{ stats.modules }}</span><span class="stat-label">Modules</span></span>
+  </a>
+  <a class="stat stat-cyan" href="/records">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5h14v14H5zM9 5v14M5 10h14" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+    <span><span class="stat-value">{{ stats.doctypes }}</span><span class="stat-label">DocTypes</span></span>
+  </a>
+  <a class="stat stat-emerald" href="/records/DocField">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16M8 4v16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+    <span><span class="stat-value">{{ stats.fields }}</span><span class="stat-label">Fields</span></span>
+  </a>
+  <a class="stat stat-amber" href="/records/Migration%20Record">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M6 7h9a4 4 0 0 1 4 4v1M18 9l2 3-3 2M18 17H9a4 4 0 0 1-4-4v-1M6 15l-2-3 3-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span><span class="stat-value">{{ stats.migrations }}</span><span class="stat-label">Migrations</span></span>
+  </a>
+  <a class="stat stat-violet" href="/records/User">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+    <span><span class="stat-value">{{ stats.users }}</span><span class="stat-label">Users</span></span>
+  </a>
+</section>
+
+<div class="dashboard-grid">
+  <section class="panel dashboard-panel" id="applications-panel" aria-labelledby="applications-title">
+    <div class="panel-heading">
+      <div><p class="eyebrow">Installed layer</p><h2 id="applications-title">Applications</h2></div>
+      <span class="count-badge">{{ applications|length }} total</span>
+    </div>
+    <div class="application-list">
+      {% for app in applications %}
+      <article class="application-row">
+        <span class="application-mark" aria-hidden="true">{{ (app.name or app.app_name)[:1]|upper }}</span>
+        <div class="application-copy">
+          <strong>{{ app.name }}</strong>
+          <span>{{ app.publisher or app.app_name }}</span>
+        </div>
+        <code>v{{ app.version }}</code>
+        <div class="application-status">
+          {% if app.is_core %}<span class="status-badge status-neutral">Core</span>{% endif %}
+          <span class="status-badge {{ 'status-success' if app.installed else 'status-muted' }}">
+            <span class="status-dot" aria-hidden="true"></span>{{ "Installed" if app.installed else "Unavailable" }}
+          </span>
+        </div>
+      </article>
+      {% else %}
+      <div class="empty-state"><strong>No applications found</strong><span>Installed applications will appear here.</span></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel dashboard-panel" aria-labelledby="quick-access-title">
+    <div class="panel-heading">
+      <div><p class="eyebrow">Shortcuts</p><h2 id="quick-access-title">Quick access</h2></div>
+    </div>
+    <div class="quick-links">
+      <a href="/records"><span class="quick-icon quick-indigo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M8 9h8M8 13h8M8 17h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span><strong>Browse DocTypes</strong><small>Explore metadata and records</small></span><span class="quick-arrow">›</span></a>
+      <a href="/records/DocType"><span class="quick-icon quick-cyan" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5h14v14H5zM9 5v14M5 10h14" stroke="currentColor" stroke-width="1.7"/></svg></span><span><strong>DocType definitions</strong><small>Inspect framework models</small></span><span class="quick-arrow">›</span></a>
+      <a href="/console"><span class="quick-icon quick-emerald" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h3l2-5 4 10 2-5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><strong>Operations Console</strong><small>Review health and runtime state</small></span><span class="quick-arrow">›</span></a>
+    </div>
+  </section>
+</div>
+
+<section class="panel dashboard-panel doctype-panel" aria-labelledby="doctypes-title">
+  <div class="panel-heading">
+    <div><p class="eyebrow">Metadata catalog</p><h2 id="doctypes-title">DocTypes</h2></div>
+    <a class="text-link" href="/records">View all <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="table-wrap">
+    <table class="dashboard-table">
+      <thead><tr><th>Name</th><th>Kind</th><th>Module</th><th>Storage table</th><th><span class="sr-only">Open</span></th></tr></thead>
+      <tbody>
+        {% for dt in doctypes %}
+        <tr>
+          <td><a class="doctype-name" href="/records/{{ dt.name }}"><span class="doctype-mark" aria-hidden="true">{{ dt.name[:1]|upper }}</span><span>{{ dt.name }}</span></a></td>
+          <td><span class="status-badge status-neutral">{{ dt.kind }}</span></td>
+          <td>{{ dt.module }}</td>
+          <td><code>{{ dt.table_name }}</code></td>
+          <td><a class="row-link" href="/records/{{ dt.name }}" aria-label="Open {{ dt.name }}">→</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5"><div class="empty-state"><strong>No readable DocTypes</strong><span>Available definitions will appear here.</span></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
