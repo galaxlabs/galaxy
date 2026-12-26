@@ -949,3 +949,14 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 .wf-editor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; align-items: end; }
 .wf-check { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: #334155; padding: 7px 0; }
 .wf-editor-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+
+/* === Core Access Console Tabs (.up-*) === */
+.up-tabs { display: flex; gap: 6px; border-bottom: 1px solid #e2e8f0; margin-bottom: 14px; }
+.up-tab { padding: 8px 14px; font-size: 13px; font-weight: 700; color: #475569; background: transparent; border: 0; border-bottom: 2px solid transparent; cursor: pointer; }
+.up-tab.is-active { color: #4338ca; border-bottom-color: #4f46e5; }
+.up-role-chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.up-role-chips button { border: 0; background: transparent; color: #6366f1; cursor: pointer; font-weight: 700; margin-left: 3px; }
+.up-role-chips button:hover { color: #b91c1c; }
+.up-add-role-cell { display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+.up-select-sm { padding: 3px 6px; font-size: 11.5px; }

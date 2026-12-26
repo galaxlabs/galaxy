@@ -826,6 +826,60 @@ KERNEL_MIGRATIONS: list[tuple[int, str, str]] = [
             ON "__Migration Approval" (plan_hash, created_at DESC);
         """,
     ),
+    (
+        10,
+        "core_roles_and_user_permissions",
+        """
+        -- Core RBAC & Frappe-style User Permissions (Company/Branch/Region/Client scoping)
+        CREATE TABLE IF NOT EXISTS "__Role" (
+            id                  UUID PRIMARY KEY,
+            name                TEXT NOT NULL UNIQUE,
+            description         TEXT,
+            is_builtin          BOOLEAN NOT NULL DEFAULT FALSE,
+            desk_access         BOOLEAN NOT NULL DEFAULT TRUE,
+            enabled             BOOLEAN NOT NULL DEFAULT TRUE,
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+            modified_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+
+        CREATE TABLE IF NOT EXISTS "__User Role" (
+            id                  UUID PRIMARY KEY,
+            user_name           TEXT NOT NULL REFERENCES "__User" (name) ON DELETE CASCADE,
+            role_name           TEXT NOT NULL REFERENCES "__Role" (name) ON DELETE CASCADE,
+            created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+            UNIQUE (user_name, role_name)
+        );
+        CREATE INDEX IF NOT EXISTS "idx_user_role_user"
+            ON "__User Role" (user_name);
+
+        CREATE TABLE IF NOT EXISTS "__User Permission" (
+            id                      UUID PRIMARY KEY,
+            user_name               TEXT NOT NULL REFERENCES "__User" (name) ON DELETE CASCADE,
+            allow_doctype           TEXT NOT NULL,
+            for_value               TEXT NOT NULL,
+            applicable_for          TEXT,
+            apply_to_all_doctypes   BOOLEAN NOT NULL DEFAULT TRUE,
+            is_default              BOOLEAN NOT NULL DEFAULT FALSE,
+            hide_descendants        BOOLEAN NOT NULL DEFAULT FALSE,
+            enabled                 BOOLEAN NOT NULL DEFAULT TRUE,
+            created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+            modified_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS "idx_user_perm_lookup"
+            ON "__User Permission" (user_name, allow_doctype, enabled);
+        CREATE UNIQUE INDEX IF NOT EXISTS "uq_user_perm_rule"
+            ON "__User Permission" (user_name, allow_doctype, for_value, COALESCE(applicable_for, ''));
+
+        -- Seed built-in roles (idempotent)
+        INSERT INTO "__Role" (id, name, description, is_builtin, desk_access) VALUES
+            ('00000000-0000-0000-0000-000000000001', 'Administrator', 'Full system administrator access', TRUE, TRUE),
+            ('00000000-0000-0000-0000-000000000002', 'System Manager', 'Manages DocTypes, roles, and site configuration', TRUE, TRUE),
+            ('00000000-0000-0000-0000-000000000003', 'All', 'Implicit role for all authenticated users', TRUE, FALSE),
+            ('00000000-0000-0000-0000-000000000004', 'Guest', 'Unauthenticated public visitor role', TRUE, FALSE),
+            ('00000000-0000-0000-0000-000000000005', 'Portal User', 'External user restricted to linked records', TRUE, FALSE)
+        ON CONFLICT (name) DO NOTHING;
+        """,
+    ),
 ]
 
 

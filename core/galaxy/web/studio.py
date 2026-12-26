@@ -888,3 +888,185 @@ async def mutate_workflow_designer(request: Request):
         return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
     finally:
         conn.close()
+
+
+# === Core Access Console: Users, Roles & User Permissions (Kernel v10) =======
+
+def user_permissions_page(request: Request):
+    denied = _guard_admin(request)
+    if denied:
+        return denied
+    js_path = (
+        Path(__file__).resolve().parent.parent / "static" / "user-permissions.js"
+    )
+    return render("studio/user_permissions.html", {
+        "user": get_session_user(request),
+        "csrf_token": _csrf_token(request),
+        "asset_version": js_path.stat().st_mtime_ns if js_path.exists() else 1,
+    })
+
+
+def user_permissions_json(request: Request):
+    denied = _guard_admin(request, redirect=False)
+    if denied:
+        return denied
+    conn = connect_site(request.app.state.cfg)
+    try:
+        users = [
+            dict(r) for r in conn.execute(
+                'SELECT name, full_name, email, enabled, is_administrator '
+                'FROM "__User" ORDER BY name'
+            ).fetchall()
+        ]
+        roles = [
+            dict(r) for r in conn.execute(
+                'SELECT name, description, is_builtin, desk_access, enabled '
+                'FROM "__Role" ORDER BY is_builtin DESC, name'
+            ).fetchall()
+        ]
+        user_roles = [
+            dict(r) for r in conn.execute(
+                'SELECT user_name, role_name FROM "__User Role" ORDER BY user_name, role_name'
+            ).fetchall()
+        ]
+        user_perms = [
+            dict(r) for r in conn.execute(
+                'SELECT id::text AS id, user_name, allow_doctype, for_value, '
+                'applicable_for, apply_to_all_doctypes, is_default, enabled '
+                'FROM "__User Permission" ORDER BY user_name, allow_doctype, for_value'
+            ).fetchall()
+        ]
+        doctypes = [
+            r["name"] for r in conn.execute(
+                'SELECT name FROM "__DocType" ORDER BY name'
+            ).fetchall()
+        ]
+        return _success(request, {
+            "users": users,
+            "roles": roles,
+            "user_roles": user_roles,
+            "user_permissions": user_perms,
+            "doctypes": doctypes,
+        })
+    finally:
+        conn.close()
+
+
+async def mutate_user_permissions(request: Request):
+    import uuid
+    import bcrypt
+
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+
+    action = body.get("action")
+    conn = connect_site(request.app.state.cfg)
+    try:
+        if action == "create_user":
+            name = str(body.get("name") or "").strip()
+            password = str(body.get("password") or "")
+            if not name or len(password) < 8:
+                return _error(request, 400, "INVALID_INPUT", "Username and password (min 8 chars) are required.")
+            pw_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+            uid = str(uuid.uuid4())
+            conn.execute(
+                'INSERT INTO "__User" (id, name, full_name, email, password_hash, enabled) '
+                'VALUES (%s, %s, %s, %s, %s, TRUE)',
+                (uid, name, body.get("full_name") or name, body.get("email") or None, pw_hash),
+            )
+            conn.commit()
+            return _success(request, {"name": name}, status_code=201)
+
+        if action == "toggle_user":
+            name = str(body.get("name") or "").strip()
+            if name == "Administrator":
+                return _error(request, 400, "PROTECTED", "Administrator cannot be disabled.")
+            conn.execute(
+                'UPDATE "__User" SET enabled = %s, modified_at = now() WHERE name = %s',
+                (bool(body.get("enabled")), name),
+            )
+            conn.commit()
+            return _success(request, {"name": name, "enabled": bool(body.get("enabled"))})
+
+        if action == "create_role":
+            name = str(body.get("name") or "").strip()
+            if not name:
+                return _error(request, 400, "INVALID_INPUT", "Role name is required.")
+            conn.execute(
+                'INSERT INTO "__Role" (id, name, description, is_builtin, desk_access) '
+                'VALUES (%s, %s, %s, FALSE, %s)',
+                (str(uuid.uuid4()), name, body.get("description") or None, bool(body.get("desk_access", True))),
+            )
+            conn.commit()
+            return _success(request, {"name": name}, status_code=201)
+
+        if action == "delete_role":
+            name = str(body.get("name") or "").strip()
+            row = conn.execute(
+                'SELECT is_builtin FROM "__Role" WHERE name = %s', (name,)
+            ).fetchone()
+            if not row:
+                return _error(request, 404, "NOT_FOUND", "Role not found.")
+            if row["is_builtin"]:
+                return _error(request, 400, "PROTECTED", "Built-in roles cannot be deleted.")
+            conn.execute('DELETE FROM "__Role" WHERE name = %s', (name,))
+            conn.commit()
+            return _success(request, {"deleted": name})
+
+        if action == "assign_role":
+            user_name = str(body.get("user_name") or "").strip()
+            role_name = str(body.get("role_name") or "").strip()
+            if not user_name or not role_name:
+                return _error(request, 400, "INVALID_INPUT", "user_name and role_name are required.")
+            conn.execute(
+                'INSERT INTO "__User Role" (id, user_name, role_name) VALUES (%s, %s, %s) '
+                'ON CONFLICT (user_name, role_name) DO NOTHING',
+                (str(uuid.uuid4()), user_name, role_name),
+            )
+            conn.commit()
+            return _success(request, {"user_name": user_name, "role_name": role_name}, status_code=201)
+
+        if action == "unassign_role":
+            user_name = str(body.get("user_name") or "").strip()
+            role_name = str(body.get("role_name") or "").strip()
+            conn.execute(
+                'DELETE FROM "__User Role" WHERE user_name = %s AND role_name = %s',
+                (user_name, role_name),
+            )
+            conn.commit()
+            return _success(request, {"user_name": user_name, "role_name": role_name})
+
+        if action == "create_user_permission":
+            user_name = str(body.get("user_name") or "").strip()
+            allow_dt = str(body.get("allow_doctype") or "").strip()
+            for_val = str(body.get("for_value") or "").strip()
+            app_for = (body.get("applicable_for") or None)
+            apply_all = bool(body.get("apply_to_all_doctypes", not app_for))
+            if not user_name or not allow_dt or not for_val:
+                return _error(request, 400, "INVALID_INPUT", "user_name, allow_doctype, and for_value are required.")
+            pid = str(uuid.uuid4())
+            conn.execute(
+                'INSERT INTO "__User Permission" '
+                '(id, user_name, allow_doctype, for_value, applicable_for, apply_to_all_doctypes, is_default) '
+                'VALUES (%s, %s, %s, %s, %s, %s, %s)',
+                (pid, user_name, allow_dt, for_val, app_for, apply_all, bool(body.get("is_default"))),
+            )
+            conn.commit()
+            return _success(request, {"id": pid, "user_name": user_name, "allow_doctype": allow_dt, "for_value": for_val}, status_code=201)
+
+        if action == "delete_user_permission":
+            pid = str(body.get("id") or "").strip()
+            conn.execute('DELETE FROM "__User Permission" WHERE id = %s', (pid,))
+            conn.commit()
+            return _success(request, {"deleted": pid})
+
+        return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()
