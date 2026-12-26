@@ -14,7 +14,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from galaxy.config import SiteConfig
-from galaxy.web import auth, console, desk, resource_api, studio
+from galaxy.web import auth, console, desk, resource_api, setup, studio
 from galaxy.web.context import SiteHostMiddleware, site_context
 
 
@@ -25,6 +25,8 @@ def create_app(cfg: SiteConfig, *, secret_key: str = "dev-secret") -> Starlette:
         Route("/login", auth.login_page, methods=["GET"]),
         Route("/login", auth.login_action, methods=["POST"]),
         Route("/logout", auth.logout_action, methods=["POST"]),
+        Route("/setup", setup.setup_page, methods=["GET"]),
+        Route("/setup", setup.setup_save, methods=["POST"]),
         Route("/api/v1/auth/me", resource_api.auth_me, methods=["GET"]),
         Route("/api/v1/resource/{doctype}", resource_api.resource_collection,
               methods=["GET", "POST"]),

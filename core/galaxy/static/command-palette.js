@@ -7,6 +7,7 @@
     { label: "Records (DocType Catalog)", group: "Workspace", href: "/records" },
     { label: "DocTypes List", group: "Workspace", href: "/records/DocType" },
     { label: "Console", group: "Workspace", href: "/console" },
+    { label: "Setup Wizard (Language / Region)", group: "Workspace", href: "/setup" },
     { label: "Apps & Modules", group: "Studio", href: "/studio/apps" },
     { label: "New DocType", group: "Studio", href: "/studio/doctypes/new" },
     { label: "Form Builder", group: "Studio", href: "/studio/doctypes/Module%20Def" },

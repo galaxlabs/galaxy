@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Galaxy{% endblock %}</title>
   <link rel="stylesheet" href="/static/tailwind.css?v=20261226b">
-  <link rel="stylesheet" href="/static/site.css?v=20261227g">
+  <link rel="stylesheet" href="/static/site.css?v=20261227h">
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-950 antialiased {% block body_class %}{% endblock %}">
   {% if user %}
@@ -79,6 +79,7 @@
           <a href="/records"><span class="gx-ico" aria-hidden="true">▤</span><span class="gx-text">Records</span></a>
           <a href="/records/DocType"><span class="gx-ico" aria-hidden="true">◫</span><span class="gx-text">DocTypes</span></a>
           <a href="/console"><span class="gx-ico" aria-hidden="true">⌘</span><span class="gx-text">Console</span></a>
+          <a href="/setup"><span class="gx-ico" aria-hidden="true">⚙</span><span class="gx-text">Setup Wizard</span></a>
         </details>
         <details class="gx-nav-group" open>
           <summary class="gx-nav-label">Studio</summary>
@@ -108,7 +109,7 @@
     </div>
   </div>
   <script src="/static/sidebar.js?v=20261227c" defer></script>
-  <script src="/static/command-palette.js?v=20261227d" defer></script>{% endif %}
+  <script src="/static/command-palette.js?v=20261227h" defer></script>{% endif %}
   <script src="/static/galaxy-form-events.js?v=20261226c" defer></script>
   {% block scripts %}{% endblock %}
 </body>

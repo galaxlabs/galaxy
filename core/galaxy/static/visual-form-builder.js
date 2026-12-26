@@ -396,6 +396,16 @@
                             <div class="vfb-child-preview-head"><span>No.</span><span>Child Columns</span><span>${escapeHtml(field.options || "Target DocType")}</span></div>
                             <div class="vfb-child-preview-empty">No Data (Child Table Preview)</div>
                           </div>`
+                        : field.fieldtype === "Check"
+                        ? `<div class="vfb-mini-check" aria-hidden="true"><span>☐</span> ${escapeHtml(field.label || field.fieldname)}</div>`
+                        : ["Text", "Small Text", "Long Text", "Markdown", "Code", "JSON"].includes(field.fieldtype)
+                        ? `<div class="vfb-mini-input vfb-mini-textarea" aria-hidden="true">${escapeHtml(field.placeholder || `${field.fieldtype} input...`)}</div>`
+                        : field.fieldtype === "Select"
+                        ? `<div class="vfb-mini-input vfb-mini-select" aria-hidden="true"><span>${escapeHtml((field.options || "Select option...").split("\n")[0])}</span><span>▾</span></div>`
+                        : field.fieldtype === "Link" || field.fieldtype === "Dynamic Link"
+                        ? `<div class="vfb-mini-input vfb-mini-select" aria-hidden="true"><span>${escapeHtml(field.options || "Linked record...")}</span><span>↗</span></div>`
+                        : !["Tab Break", "Section Break", "Column Break", "Heading", "HTML", "Button", "Fold", "Spacer", "Image Display"].includes(field.fieldtype)
+                        ? `<div class="vfb-mini-input" aria-hidden="true">${escapeHtml(field.placeholder || field.default || "")}</div>`
                         : ""
                     }
                   </div>

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Setup Wizard - Galaxy{% endblock %}
+{% block body_class %}setup-page{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Setup Wizard</span>
+</nav>
+
+<section class="gx-setup-shell" aria-labelledby="setup-title">
+  <header class="gx-setup-head">
+    <span class="gx-setup-badge">First-run Setup</span>
+    <h1 id="setup-title">Welcome to Galaxy Workspace</h1>
+    <p>Choose your language (LTR/RTL), regional defaults, and organization name. Stored cleanly in <code>setup_settings.json</code>.</p>
+  </header>
+
+  {% if saved %}
+  <div class="gx-setup-success" role="status">
+    <strong>Setup saved.</strong> Workspace defaults updated for <strong>{{ settings.organization_name or site }}</strong> ({{ settings.country }}, {{ settings.currency }}, {{ settings.timezone }}).
+  </div>
+  {% endif %}
+
+  <form method="post" action="/setup" class="gx-setup-form">
+    <div class="gx-setup-step">
+      <div class="gx-setup-step-head"><span>01</span><h2>Language &amp; Region</h2></div>
+      <div class="gx-setup-grid">
+        <label class="gx-setup-field">
+          <span>Language</span>
+          <select name="language" required>
+            {% for code, label in languages %}
+            <option value="{{ code }}"{% if settings.get('language') == code %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="gx-setup-field">
+          <span>Country</span>
+          <select name="country" required>
+            {% for c in countries %}
+            <option value="{{ c }}"{% if settings.get('country') == c %} selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="gx-setup-field">
+          <span>Timezone</span>
+          <select name="timezone" required>
+            {% for tz in timezones %}
+            <option value="{{ tz }}"{% if settings.get('timezone') == tz %} selected{% endif %}>{{ tz }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="gx-setup-field">
+          <span>Currency</span>
+          <select name="currency" required>
+            {% for cur in currencies %}
+            <option value="{{ cur }}"{% if settings.get('currency') == cur %} selected{% endif %}>{{ cur }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="gx-setup-step">
+      <div class="gx-setup-step-head"><span>02</span><h2>Organization &amp; Profile</h2></div>
+      <div class="gx-setup-grid">
+        <label class="gx-setup-field">
+          <span>Organization / Workspace Name</span>
+          <input type="text" name="organization_name" value="{{ settings.get('organization_name', '') }}" placeholder="e.g. Maktaba Ilmia / Galaxy Labs" maxlength="120">
+        </label>
+        <label class="gx-setup-field">
+          <span>Admin Display Name</span>
+          <input type="text" name="full_name" value="{{ settings.get('full_name', user) }}" placeholder="Administrator" maxlength="120">
+        </label>
+      </div>
+    </div>
+
+    <div class="gx-setup-actions">
+      <a class="btn btn-secondary" href="/">Back to Dashboard</a>
+      <button type="submit" class="btn">Save Setup Preferences</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
