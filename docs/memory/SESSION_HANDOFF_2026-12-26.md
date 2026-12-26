@@ -24,7 +24,7 @@
 ## 2. تین نئی پرائیویٹ GitHub ریپوز بنائیں اور پش کیں ✅
 1. **`galaxlabs/galaxy-framework`** — https://github.com/galaxlabs/galaxy-framework
    - **صاف لوکل فولڈر:** `E:\Projects\galaxy-framework-clean` (247 فائلیں، 1.91 MB؛ `archive/`، `references/`، `services/`، `.zip`، `servers.local.md` سب نکال دیے گئے)
-   - **کمٹس:** `1688785` (صاف V1 بیس لائن)، `3ed99d0` (`docs/memory/` میں `AGENT_START_HERE.md` + یادداشتیں + انوینٹری + ماسٹر پلان)، `a6c38ba` (`core/pyproject.toml` میں `pydantic`, `python-multipart`, `httpx` شامل)، `234de38` (`session-status-2026-12-26.md`)، `03d4c18` (مکمل ہینڈ آف دستاویز)، **`fd33c60`** (6 درستگیاں لاگو)۔
+   - **کمٹس:** `1688785` (صاف V1 بیس لائن)، `3ed99d0` (`docs/memory/` میں `AGENT_START_HERE.md` + یادداشتیں + انوینٹری + ماسٹر پلان)، `a6c38ba` (`core/pyproject.toml` میں `pydantic`, `python-multipart`, `httpx` شامل)، `234de38` (`session-status-2026-12-26.md`)، `03d4c18` (مکمل ہینڈ آف دستاویز)، `fd33c60` (6 درستگیاں لاگو)، **`b4c9757`** (ہینڈ آف کمٹ ریف و اپ ڈیٹس)۔
    - **باقی تصدیق:** `pyproject.toml` فکس کے بعد نئے صاف فولڈر `E:\Projects\galaxy-framework-clean\core` میں `pytest` بیس لائن ابھی دوبارہ نہیں چلائی گئی۔
    - *(پرانا `E:\Projects\galaxy-framework\` حذف نہیں کیا گیا — صرف ریفرنس/آرکائیو ہے۔)*
 2. **`galaxlabs/platform-engine`** — https://github.com/galaxlabs/platform-engine
@@ -75,3 +75,15 @@
    - **Dirty ریپوز:** VPS پر `gop` (516 dirty، بشمول حالیہ `Brand Settings` فکس)، `erpmax` (115 dirty)؛ لوکل پر `book-marketplace-platform` (190 dirty)۔
    - **بغیر `.git` پروجیکٹس:** لوکل پر `door-app`، `chatsphere`؛ VPS پر `door_app`، `book_market`، `galaxy_website`، اور `open_guide_hub` (GitHub پر `galaxlabs/ogh` اور `galaxlabs/gop` الگ موجود ہیں)۔
    - **VPS پر `.git` ہے مگر remote نہیں:** `digital_library`، `galaxy`، `ftms`، `sofa_galaxy`، `solvix`، `tpms`۔
+
+---
+
+## 6. جائزہ میں سامنے آنے والی اضافی کمیاں اور لائیو تصدیق (26 دسمبر 2026)
+- **لائیو تصدیق:** `https://galaxydigilabs.com/` → **`HTTP 200`** (87,309 bytes)؛ `E:\Projects\Maktaba Ilmia\` اور `E:\Projects\Madical platform\` فولڈرز دستاویز کے عین مطابق ہیں۔
+- **فکس ضائع ہونے کا خطرہ (`gop/api.py`):** `Brand Settings` / `Brand Product` فکس ابھی uncommitted ہے اور `gop` میں 516 dirty فائلیں ہیں — کسی بھی `git reset`/`checkout` یا اپ ڈیٹ سے یہ لائیو فکس ضائع ہو سکتا ہے۔
+- **مانیٹرنگ اور رول بیک کی کمی:** `galaxy-digilabs-web.service` کے لیے خودکار health alert یا rollback اسکرپٹ ابھی موجود نہیں۔
+- **دستاویزی کمٹ ریف درست کیا گیا:** پہلے `fd33c60` درج تھا، اصل آخری کمٹ `b4c9757` (اور اس اپ ڈیٹ کے بعد نیا کمٹ)۔
+- **تجویز کردہ فوری ترتیب:**
+  1. `gop/api.py` کا `Brand Settings` فکس محفوظ کمٹ کریں، `tagline` بھریں اور ڈپلیکیٹ فنکشن صاف کریں۔
+  2. `E:\Projects\galaxy-framework-clean\core` میں `pytest` بیس لائن چلا کر سبز رزلٹ درج کریں۔
+  3. `Maktaba Ilmia/STATUS_CHECKLIST_FRAPPE.md` سے پرانا `HOLD` ہٹا کر پہلے مرحلے کا دائرہ طے کریں۔
