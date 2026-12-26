@@ -911,7 +911,16 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 .gx-sidebar-nav a:hover { background: #eef2ff; color: #4338ca; }
 .gx-ico { width: 18px; text-align: center; font-size: 14px; flex: 0 0 18px; }
 .galaxy-shell > .content { flex: 1; min-width: 0; }
-@media (max-width: 900px) { .gx-sidebar { display: none; } }
+@media (max-width: 900px) {
+  .gx-sidebar { width: 52px; flex-basis: 52px; padding: 10px 6px; }
+  .gx-sidebar-title, .gx-nav-label, .gx-text { display: none; }
+  .galaxy-shell.is-sidebar-expanded .gx-sidebar { width: 204px; flex-basis: 204px; }
+  .galaxy-shell.is-sidebar-expanded .gx-sidebar-title,
+  .galaxy-shell.is-sidebar-expanded .gx-nav-label,
+  .galaxy-shell.is-sidebar-expanded .gx-text { display: inline; }
+  .gx-sidebar-nav a { justify-content: center; padding: 8px 6px; }
+  .galaxy-shell.is-sidebar-expanded .gx-sidebar-nav a { justify-content: flex-start; padding: 8px 10px; }
+}
 
 /* === Visual Workflow Designer (.wf-*) === */
 .wf-panel { border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; padding: 16px; }
