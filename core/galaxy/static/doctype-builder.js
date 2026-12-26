@@ -23,6 +23,7 @@
     const activate = builder.querySelector("[data-activate-draft]");
     if (activate) activate.disabled = true;
     setState("dirty", "Unsaved changes");
+    syncFieldCounters();
   }
 
   function rawValue(control) {
@@ -66,10 +67,25 @@
     return definition;
   }
 
-  function showResult(value, title = "Studio result") {
+  function syncFieldCounters() {
+    const count = builder.querySelectorAll('[data-child-grid="fields"] [data-grid-body] > [data-child-row]').length;
+    const metric = document.querySelector("[data-metric-fields]");
+    if (metric) metric.textContent = String(count);
+    const tabBadge = builder.querySelector("#builder-tab-fields small");
+    if (tabBadge) tabBadge.textContent = String(count);
+    const pill = builder.querySelector("[data-vfb-field-count]");
+    if (pill) pill.textContent = `${count} field${count === 1 ? "" : "s"}`;
+  }
+
+  function showResult(value, title = "Studio result", isError = false) {
     resultNode.textContent = JSON.stringify(value, null, 2);
     if (resultTitle) resultTitle.textContent = title;
-    if (resultWrap) resultWrap.hidden = false;
+    if (resultWrap) {
+      resultWrap.dataset.status = isError ? "error" : "ok";
+      const icon = resultWrap.querySelector(".result-status-icon");
+      if (icon) icon.textContent = isError ? "!" : "✓";
+      resultWrap.hidden = false;
+    }
     resultWrap?.scrollIntoView({block: "nearest"});
   }
 
@@ -116,7 +132,7 @@
       await saveDraft();
     } catch (error) {
       setState("error", "Save failed");
-      showResult({error: error.message}, "Draft failed");
+      showResult({error: error.message}, "Draft failed", true);
     }
   });
 
@@ -135,7 +151,7 @@
       showResult(data, "Migration preview ready");
     } catch (error) {
       setState("error", "Preview failed");
-      showResult({error: error.message}, "Preview failed");
+      showResult({error: error.message}, "Preview failed", true);
     }
   });
 
@@ -152,7 +168,7 @@
       if (data.activation?.definition_url) window.location.assign(data.activation.definition_url);
     } catch (error) {
       setState("error", "Activation failed");
-      showResult({error: error.message}, "Activation failed");
+      showResult({error: error.message}, "Activation failed", true);
     }
   });
 
@@ -175,7 +191,7 @@
       window.location.assign("/records/DocType");
     } catch (error) {
       setState("error", "Delete failed");
-      showResult({error: error.message}, "Delete blocked");
+      showResult({error: error.message}, "Delete blocked", true);
     }
   });
 
@@ -379,6 +395,7 @@
         refreshRowSummary(row);
       });
       reindex(fieldsGrid);
+      syncFieldCounters();
     },
   };
 

@@ -131,7 +131,7 @@ class MySQLDialect(GalaxyDialect):
             fragment = f"{name} {physical}"
             if not col.get("nullable", True):
                 fragment += " NOT NULL"
-            if "default" in col:
+            if "default" in col and (col["default"] is not None or nullable):
                 fragment += f" DEFAULT {self.compile_default(col['default'])}"
             col_defs.append(fragment)
         body = ",\n    ".join(col_defs)

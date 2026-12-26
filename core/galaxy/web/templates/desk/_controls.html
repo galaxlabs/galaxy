@@ -151,7 +151,7 @@
       </div><div class="field-detail-panel hidden" data-field-detail role="dialog" aria-modal="true" aria-label="Field properties">
         <div class="field-detail-head"><div><span class="eyebrow">DocField properties</span><strong>Field detail — New field</strong></div><button type="button" class="field-detail-close" data-close-field-detail aria-label="Close field properties">×</button></div>
         <div class="field-type-guidance" data-field-type-guidance></div><div class="field-detail-body">
-        <div class="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">{% for child_field in child.fields if not child_field.hidden and not child_field.is_system and child_field.category != 'layout' and child_field.fieldname not in ('id', 'name') %}<div class="min-w-0">{{ field_control(child_field, 'Data' if child_field.fieldname == 'fieldtype' else none, field.fieldname ~ '[__INDEX__][' ~ child_field.fieldname ~ ']', true, child.name) }}</div>{% endfor %}</div></div>
+        <div class="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">{% for child_field in child.fields if not child_field.hidden and not child_field.is_system and child_field.category != 'layout' and child_field.fieldname not in ('id', 'name') %}<div class="min-w-0"><label class="mb-1 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">{{ child_field.label }}</label>{{ field_control(child_field, 'Data' if child_field.fieldname == 'fieldtype' else none, field.fieldname ~ '[__INDEX__][' ~ child_field.fieldname ~ ']', true, child.name) }}</div>{% endfor %}</div></div>
       </div></td>
     </tr></template>{% endif %}
   </section>

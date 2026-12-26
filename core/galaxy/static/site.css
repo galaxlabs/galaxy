@@ -730,6 +730,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 .studio-result-head { align-items: center; background: #eef8f3; border-bottom: 1px solid #dceee5; display: flex; justify-content: space-between; padding: 9px 13px; }
 .studio-result-head > div { align-items: center; display: flex; gap: 8px; }
 .result-status-icon { align-items: center; background: #d9f0e5; border-radius: 99px; color: #26805f; display: flex; height: 25px; justify-content: center; width: 25px; }
+.studio-result[data-status="error"] .studio-result-head { background: #fef2f2; border-bottom-color: #fecaca; }
+.studio-result[data-status="error"] .result-status-icon { background: #fee2e2; color: #b91c1c; font-weight: 800; }
+.studio-result[data-status="error"] .studio-result-head strong { color: #991b1b; }
 .studio-result-head > div > span:last-child { display: grid; }
 .studio-result-head strong { color: #38634f; font-size: 9px; }
 .studio-result-head small { color: #739181; font-size: 7px; }

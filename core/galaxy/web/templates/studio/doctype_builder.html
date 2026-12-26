@@ -25,7 +25,7 @@
 
 <section class="studio-metrics" aria-label="Definition summary">
   <div><span class="metric-icon metric-indigo" aria-hidden="true">P</span><span><small>Properties</small><strong>{{ schema.fields|length + 1 }}</strong></span></div>
-  <div><span class="metric-icon metric-cyan" aria-hidden="true">F</span><span><small>Definition fields</small><strong>{{ definition.fields|length }}</strong></span></div>
+  <div><span class="metric-icon metric-cyan" aria-hidden="true">F</span><span><small>Definition fields</small><strong data-metric-fields>{{ definition.fields|length }}</strong></span></div>
   <div><span class="metric-icon metric-violet" aria-hidden="true">V</span><span><small>Metadata version</small><strong>{{ version.metadata_version or definition.metadata_version or 1 }}</strong></span></div>
   <div><span class="metric-icon metric-emerald" aria-hidden="true">S</span><span><small>Storage</small><strong>{{ definition.storage_mode }}</strong></span></div>
 </section>

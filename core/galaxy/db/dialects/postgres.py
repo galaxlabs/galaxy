@@ -137,7 +137,7 @@ class PostgresDialect(GalaxyDialect):
             fragment = f"{name} {physical}"
             if not nullable:
                 fragment += " NOT NULL"
-            if "default" in col:
+            if "default" in col and (col["default"] is not None or nullable):
                 fragment += f" DEFAULT {self.compile_default(col['default'])}"
             col_defs.append(fragment)
         body = ",\n    ".join(col_defs)
@@ -151,9 +151,10 @@ class PostgresDialect(GalaxyDialect):
             raise DialectError(f"no PostgreSQL type for {col['logical_type']!r}")
         name = self.quote_identifier(self.normalize_identifier(col["name"]))
         fragment = f"ALTER TABLE {table} ADD COLUMN {name} {physical}"
-        if not col.get("nullable", True):
+        nullable = col.get("nullable", True)
+        if not nullable:
             fragment += " NOT NULL"
-        if "default" in col:
+        if "default" in col and (col["default"] is not None or nullable):
             fragment += f" DEFAULT {self.compile_default(col['default'])}"
         return fragment
 
