@@ -670,7 +670,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 .metric-violet { background: #f2edff; color: #7655ba; }
 .metric-emerald { background: #eaf8f1; color: #258865; }
 .studio-builder { background: transparent; border: 0; box-shadow: none; overflow: visible; }
-.studio-workspace { display: block; min-width: 0; }
+.studio-workspace { display: block; width: 100%; max-width: 100%; min-width: 0; }
+.studio-builder, .studio-canvas, .studio-tabs, .studio-panel, .studio-fieldset { width: 100%; max-width: 100%; min-width: 0; }
+.studio-tabs { overflow-x: auto; }
 .studio-sidebar { display: none; }
 .studio-sidebar { background: #1d2134; border: 1px solid #272c43; border-radius: 12px; box-shadow: 0 8px 28px rgba(23,26,43,.12); color: #fff; overflow: hidden; position: sticky; top: 16px; }
 .studio-sidebar-head { border-bottom: 1px solid rgba(255,255,255,.09); padding: 15px 15px 12px; position: relative; }

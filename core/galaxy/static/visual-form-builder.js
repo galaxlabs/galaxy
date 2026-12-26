@@ -351,7 +351,7 @@
   }
 
   function renderChildTablePreview(field) {
-    const target = (field.relation_target || field.options || "").trim();
+    const target = (field.child_doctype || field.relation_target || field.options || "").trim();
     if (!target) {
       return `<div class="vfb-child-preview"><div class="vfb-child-preview-head"><span>No.</span><span>Target DocType not set</span></div><div class="vfb-child-preview-empty">Select a target in Options</div></div>`;
     }
