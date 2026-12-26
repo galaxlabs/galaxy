@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Permission Matrix - Galaxy Studio{% endblock %}
+{% block body_class %}studio-page{% endblock %}
+{% block main_class %}max-w-[1600px]!{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/">Home</a><span aria-hidden="true">/</span>
+  <a href="/records/DocType">DocTypes</a><span aria-hidden="true">/</span>
+  <span aria-current="page">Permission Matrix</span>
+</nav>
+
+<header class="studio-head">
+  <div class="studio-identity">
+    <span class="studio-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v5c0 4.5 2.8 8.1 7 10 4.2-1.9 7-5.5 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    <div>
+      <div class="studio-kicker"><span>Galaxy Studio</span><span aria-hidden="true">·</span><span>Access Governance</span></div>
+      <h1>Permission Matrix</h1>
+      <p>Manage role-based DocType permissions stored in <code>__DocPerm</code> with default-deny enforcement and audit logging.</p>
+    </div>
+  </div>
+  <div class="studio-head-actions">
+    <span class="pm-status-pill" data-pm-status>Ready</span>
+    <a class="btn btn-secondary" href="/studio/doctypes/new">+ New DocType</a>
+  </div>
+</header>
+
+<section class="studio-metrics" aria-label="Permission summary">
+  <div><span class="metric-icon metric-indigo" aria-hidden="true">D</span><span><small>DocTypes</small><strong data-pm-stat-doctypes>0</strong></span></div>
+  <div><span class="metric-icon metric-cyan" aria-hidden="true">R</span><span><small>Active Roles</small><strong data-pm-stat-roles>0</strong></span></div>
+  <div><span class="metric-icon metric-violet" aria-hidden="true">P</span><span><small>Permission Rules</small><strong data-pm-stat-rules>0</strong></span></div>
+  <div><span class="metric-icon metric-emerald" aria-hidden="true">✓</span><span><small>Default Policy</small><strong>Deny</strong></span></div>
+</section>
+
+<section class="pm-panel" data-permission-matrix data-csrf-token="{{ csrf_token }}">
+  <div class="pm-toolbar">
+    <div class="pm-filters">
+      <input type="search" class="pm-input" data-pm-search placeholder="Filter DocType or Role..." aria-label="Filter permissions" />
+      <select class="pm-select" data-pm-role-filter aria-label="Filter by role">
+        <option value="">All Roles</option>
+      </select>
+      <select class="pm-select" data-pm-doctype-filter aria-label="Filter by DocType">
+        <option value="">All DocTypes</option>
+      </select>
+    </div>
+    <button type="button" class="btn" data-pm-open-add>+ Add Rule</button>
+  </div>
+
+  <div class="pm-add-bar" data-pm-add-bar hidden>
+    <select class="pm-select" data-pm-new-doctype aria-label="Select DocType"></select>
+    <input type="text" class="pm-input" list="pm-role-suggestions" data-pm-new-role placeholder="Role (e.g. System Manager, All, Guest)" aria-label="Role name" />
+    <datalist id="pm-role-suggestions"></datalist>
+    <select class="pm-select" data-pm-new-level aria-label="Permission level">
+      <option value="read">read</option>
+      <option value="write">write</option>
+      <option value="admin">admin</option>
+    </select>
+    <button type="button" class="btn" data-pm-confirm-add>Save Rule</button>
+    <button type="button" class="btn btn-secondary" data-pm-cancel-add>Cancel</button>
+  </div>
+
+  <div class="pm-table-wrap">
+    <table class="pm-table">
+      <thead>
+        <tr>
+          <th class="pm-sticky-col">DocType</th>
+          <th>Role</th>
+          <th>Lvl</th>
+          <th title="Read">Read</th>
+          <th title="Write">Write</th>
+          <th title="Create">Create</th>
+          <th title="Delete">Delete</th>
+          <th title="Submit">Submit</th>
+          <th title="Cancel">Cancel</th>
+          <th title="Amend">Amend</th>
+          <th title="Export">Export</th>
+          <th title="Import">Import</th>
+          <th title="Share">Share</th>
+          <th title="Print">Print</th>
+          <th title="If Owner only">Owner</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody data-pm-tbody>
+        <tr><td colspan="16" class="pm-empty">Loading permission rules...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="/static/permission-matrix.js?v={{ asset_version }}" defer></script>
+{% endblock %}
