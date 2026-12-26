@@ -48,9 +48,34 @@
     </div>
   </header>
   {% endif %}
-  <main class="content {% block main_class %}{% endblock %}" id="main-content">
-    {% block content %}{% endblock %}
-  </main>
+  <div class="galaxy-shell" data-galaxy-shell>
+    <aside class="gx-sidebar" aria-label="Workspace sidebar">
+      <div class="gx-sidebar-head">
+        <span class="gx-sidebar-title">Desk</span>
+        <button type="button" class="gx-sidebar-toggle" data-sidebar-toggle aria-expanded="true" title="Collapse sidebar">«</button>
+      </div>
+      <nav class="gx-sidebar-nav">
+        <div class="gx-nav-group">
+          <div class="gx-nav-label">Workspace</div>
+          <a href="/"><span class="gx-ico" aria-hidden="true">⌂</span><span class="gx-text">Home</span></a>
+          <a href="/records"><span class="gx-ico" aria-hidden="true">▤</span><span class="gx-text">Records</span></a>
+          <a href="/records/DocType"><span class="gx-ico" aria-hidden="true">◫</span><span class="gx-text">DocTypes</span></a>
+          <a href="/console"><span class="gx-ico" aria-hidden="true">⌘</span><span class="gx-text">Console</span></a>
+        </div>
+        <div class="gx-nav-group">
+          <div class="gx-nav-label">Studio</div>
+          <a href="/studio/doctypes/new"><span class="gx-ico" aria-hidden="true">＋</span><span class="gx-text">New DocType</span></a>
+          <a href="/studio/doctypes/Module%20Def"><span class="gx-ico" aria-hidden="true">◧</span><span class="gx-text">Form Builder</span></a>
+          <a href="/studio/permissions"><span class="gx-ico" aria-hidden="true">⛨</span><span class="gx-text">Permissions</span></a>
+          <a href="/studio/workflows"><span class="gx-ico" aria-hidden="true">⑂</span><span class="gx-text">Workflows</span></a>
+        </div>
+      </nav>
+    </aside>
+    <main class="content {% block main_class %}{% endblock %}" id="main-content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <script src="/static/sidebar.js" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

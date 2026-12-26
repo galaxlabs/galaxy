@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Workflow Designer - Galaxy Studio{% endblock %}
+{% block body_class %}studio-page{% endblock %}
+{% block main_class %}max-w-[1600px]!{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/">Home</a><span aria-hidden="true">/</span>
+  <a href="/records/DocType">DocTypes</a><span aria-hidden="true">/</span>
+  <span aria-current="page">Workflow Designer</span>
+</nav>
+
+<header class="studio-head">
+  <div class="studio-identity">
+    <span class="studio-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="5" cy="12" r="2.5" stroke="currentColor" stroke-width="1.7"/><circle cx="19" cy="6" r="2.5" stroke="currentColor" stroke-width="1.7"/><circle cx="19" cy="18" r="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M7.5 11.2 16.5 6.8M7.5 12.8l9 4.4" stroke="currentColor" stroke-width="1.7"/></svg>
+    </span>
+    <div>
+      <div class="studio-kicker"><span>Galaxy Studio</span><span aria-hidden="true">·</span><span>State Lifecycle</span></div>
+      <h1>Visual Workflow Designer</h1>
+      <p>Design document states and lifecycle flows stored in <code>__DocState</code> — Draft, Submitted, Cancelled, and custom approval steps.</p>
+    </div>
+  </div>
+  <div class="studio-head-actions">
+    <span class="pm-status-pill" data-wf-status>Ready</span>
+    <a class="btn btn-secondary" href="/studio/permissions">Permission Matrix</a>
+  </div>
+</header>
+
+<section class="wf-panel" data-workflow-designer data-csrf-token="{{ csrf_token }}">
+  <div class="pm-toolbar">
+    <div class="pm-filters">
+      <label class="wf-dt-pick">
+        <span>DocType</span>
+        <select class="pm-select" data-wf-doctype aria-label="Select DocType"></select>
+      </label>
+      <span class="vfb-count-pill" data-wf-count>0 states</span>
+    </div>
+    <button type="button" class="btn" data-wf-add>+ Add State</button>
+  </div>
+
+  <div class="wf-flow-canvas" data-wf-canvas aria-label="Visual state flow diagram">
+    <p class="pm-empty">Select a DocType to view or design its workflow states.</p>
+  </div>
+
+  <div class="wf-editor" data-wf-editor hidden>
+    <div class="wf-editor-head">
+      <strong>Edit State</strong>
+      <button type="button" class="pm-act-btn pm-act-del" data-wf-delete>Delete State</button>
+    </div>
+    <div class="wf-editor-grid">
+      <label class="vfb-prop"><span>State Key</span><input type="text" data-wf-input="state" placeholder="e.g. pending_approval" /></label>
+      <label class="vfb-prop"><span>Display Label</span><input type="text" data-wf-input="label" placeholder="e.g. Pending Approval" /></label>
+      <label class="vfb-prop">
+        <span>Color</span>
+        <select data-wf-input="color">
+          <option value="slate">Slate (Neutral)</option>
+          <option value="indigo">Indigo (Active)</option>
+          <option value="amber">Amber (Pending)</option>
+          <option value="emerald">Emerald (Approved)</option>
+          <option value="rose">Rose (Rejected / Cancelled)</option>
+          <option value="cyan">Cyan (Info)</option>
+        </select>
+      </label>
+      <label class="vfb-prop">
+        <span>Target DocStatus</span>
+        <select data-wf-input="target_docstatus">
+          <option value="0">0 — Draft</option>
+          <option value="1">1 — Submitted</option>
+          <option value="2">2 — Cancelled</option>
+        </select>
+      </label>
+      <label class="wf-check"><input type="checkbox" data-wf-input="is_initial" /> Initial state</label>
+      <label class="wf-check"><input type="checkbox" data-wf-input="is_terminal" /> Terminal state</label>
+    </div>
+    <div class="wf-editor-actions">
+      <button type="button" class="btn btn-secondary" data-wf-cancel>Close</button>
+      <button type="button" class="btn" data-wf-save>Save State</button>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="/static/workflow-designer.js?v={{ asset_version }}" defer></script>
+{% endblock %}
