@@ -19,6 +19,12 @@
   }
 
   toggleBtn.addEventListener("click", () => {
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      const expanded = shell.classList.toggle("is-sidebar-expanded");
+      toggleBtn.setAttribute("aria-expanded", String(expanded));
+      toggleBtn.textContent = expanded ? "«" : "»";
+      return;
+    }
     const next = !shell.classList.contains("is-sidebar-collapsed");
     apply(next);
     try {
