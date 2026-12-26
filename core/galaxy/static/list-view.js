@@ -110,7 +110,7 @@
         items.forEach((term, idx) => {
           const chip = document.createElement("button");
           chip.type = "button";
-          chip.className = "rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700 hover:bg-slate-100";
+          chip.className = "gx-filter-chip";
           chip.textContent = term;
           chip.title = "Apply saved filter (double-click to remove)";
           chip.addEventListener("click", () => {
