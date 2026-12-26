@@ -9,6 +9,7 @@
   function apply(collapsed) {
     shell.classList.toggle("is-sidebar-collapsed", collapsed);
     toggleBtn.setAttribute("aria-expanded", String(!collapsed));
+    toggleBtn.textContent = collapsed ? "»" : "«";
     toggleBtn.title = collapsed ? "Expand sidebar" : "Collapse sidebar";
   }
 
