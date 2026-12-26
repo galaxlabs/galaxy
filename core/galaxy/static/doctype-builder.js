@@ -156,6 +156,29 @@
     }
   });
 
+  builder.querySelector("[data-delete-doctype]")?.addEventListener("click", async () => {
+    const dt = builder.dataset.definition;
+    const typed = window.prompt(`To permanently delete "${dt}" and drop its table, type the exact DocType name:`);
+    if (typed === null) return;
+    try {
+      setState("working", "Deleting...");
+      const response = await fetch(`/api/v1/studio/doctypes/${encodeURIComponent(dt)}`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": builder.dataset.csrfToken,
+        },
+        body: JSON.stringify({confirm_name: typed}),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error?.message || "Delete failed");
+      window.location.assign("/records/DocType");
+    } catch (error) {
+      setState("error", "Delete failed");
+      showResult({error: error.message}, "Delete blocked");
+    }
+  });
+
   function reindex(grid) {
     grid.querySelectorAll("[data-grid-body] > [data-child-row]").forEach((row, index) => {
       row.querySelectorAll("[name]").forEach((control) => {

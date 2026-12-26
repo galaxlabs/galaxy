@@ -293,6 +293,168 @@ class MetadataAuthoringService:
                 f"schema applied but metadata activation failed; retry activation: {exc}"
             ) from exc
 
+    def activate_existing(
+        self,
+        draft_id: str,
+        *,
+        expected_plan_hash: str,
+        principal: str,
+        request_id: str | None,
+    ) -> dict[str, Any]:
+        """Apply an additive Class A ALTER TABLE draft to an existing site-owned DocType."""
+        draft = self.get_draft(draft_id)
+        doctype = draft["doctype"]
+        if draft["base_metadata_hash"] == self.absent_base_hash():
+            return self.activate_new(
+                draft_id,
+                expected_plan_hash=expected_plan_hash,
+                principal=principal,
+                request_id=request_id,
+            )
+        version = self._version(doctype)
+        if version and version["source_app"]:
+            raise MetadataActivationError(
+                "Source-owned DocTypes cannot be altered from Studio"
+            )
+        if draft["status"] not in {"previewed", "applying", "failed"}:
+            raise MetadataActivationError("a current migration preview is required")
+        if draft.get("migration_plan_hash") != expected_plan_hash:
+            raise MetadataDraftConflictError("migration preview is stale")
+
+        bundle = self._validate_candidate(draft["definition"])
+        plan = self.migration.preview_bundles((bundle,))
+        if plan.plan_hash != expected_plan_hash:
+            raise MetadataDraftConflictError(
+                "metadata or physical schema changed after preview"
+            )
+        if plan.risk != "A" or any(not op.supported for op in plan.operations):
+            raise MetadataActivationError(
+                "Studio activation permits additive Class A ALTER plans only (no automatic DROP)"
+            )
+
+        self.conn.execute(
+            'UPDATE "__Metadata Draft" SET status = %s, modified_by = %s, '
+            'modified_at = now() WHERE id = %s',
+            ("applying", principal, draft_id),
+        )
+        self.conn.commit()
+
+        migration_record = self.migration.apply_bundles(
+            plan.plan_hash,
+            executed_by=principal,
+            request_id=request_id,
+            operation_id=draft_id,
+        )
+        try:
+            self._install_site_definition(draft["definition"])
+            self.conn.execute(
+                'UPDATE "__Metadata Draft" SET status = %s, modified_by = %s, '
+                'modified_at = now() WHERE id = %s',
+                ("activated", principal, draft_id),
+            )
+            details = {
+                "migration_id": migration_record["migration_id"],
+                "plan_hash": expected_plan_hash,
+                "doctype": doctype,
+                "records_url": f"/records/{doctype}",
+                "definition_url": f"/records/DocType/{doctype}",
+            }
+            self._audit(
+                "metadata_altered", doctype, draft_id,
+                draft["draft_hash"], plan.plan_hash, principal, request_id,
+                details,
+            )
+            try:
+                from galaxy.core.runtime_services import AuditService
+                AuditService(self.conn, site_key=self.identity.site_key).append(
+                    actor=principal, action="doctype.alter", doctype=doctype,
+                    payload=details, commit=False,
+                )
+            except Exception:
+                pass
+            self.conn.commit()
+            self.migration.meta_service.invalidate()
+            self.migration.meta_service.get_meta(doctype)
+            return {"draft": self.get_draft(draft_id), "activation": details}
+        except Exception as exc:
+            self.conn.rollback()
+            self.conn.execute(
+                'UPDATE "__Metadata Draft" SET status = %s, modified_by = %s, '
+                'modified_at = now() WHERE id = %s',
+                ("failed", principal, draft_id),
+            )
+            self.conn.commit()
+            raise MetadataActivationError(
+                f"ALTER TABLE applied but metadata update failed: {exc}"
+            ) from exc
+
+    def delete_site_doctype(
+        self,
+        doctype: str,
+        *,
+        confirm_name: str,
+        principal: str,
+        request_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Safely delete a site-owned DocType and drop its physical table."""
+        if confirm_name != doctype:
+            raise MetadataAuthoringError(
+                "Confirmation name does not match DocType name"
+            )
+        dt_row = self.conn.execute(
+            'SELECT id, name, table_name FROM "__DocType" WHERE name = %s',
+            (doctype,),
+        ).fetchone()
+        if not dt_row:
+            raise MetadataAuthoringError(f"DocType {doctype!r} not found")
+        version = self._version(doctype)
+        if version and version["source_app"]:
+            raise MetadataAuthoringError(
+                "Source-owned or core DocTypes cannot be deleted from Studio"
+            )
+
+        table_name = dt_row["table_name"]
+        dt_id = dt_row["id"]
+        # Validate table identifier strictly before DROP TABLE
+        if table_name and (
+            not table_name.replace("_", "").isalnum()
+            or table_name.startswith("__")
+        ):
+            raise MetadataAuthoringError(f"Refusing to drop unsafe table name: {table_name!r}")
+
+        if table_name:
+            self.conn.execute(f'DROP TABLE IF EXISTS "{table_name}" CASCADE')
+
+        for child_table in (
+            "__DocField", "__DocPerm", "__DocAction", "__DocLink",
+            "__DocState", "__DocView", "__DocIndex", "__DocConstraint",
+        ):
+            self.conn.execute(
+                f'DELETE FROM "{child_table}" WHERE parent_id = %s OR parent_doctype = %s',
+                (dt_id, doctype),
+            )
+        self.conn.execute('DELETE FROM "__Metadata Version" WHERE doctype = %s', (doctype,))
+        # Null out FK references from drafts in audit events before removing drafts
+        self.conn.execute(
+            'UPDATE "__Metadata Audit Event" SET draft_id = NULL WHERE doctype = %s',
+            (doctype,),
+        )
+        self.conn.execute('DELETE FROM "__Metadata Draft" WHERE doctype = %s', (doctype,))
+        self.conn.execute('DELETE FROM "__DocType" WHERE id = %s', (dt_id,))
+
+        details = {"doctype": doctype, "dropped_table": table_name}
+        try:
+            from galaxy.core.runtime_services import AuditService
+            AuditService(self.conn, site_key=self.identity.site_key).append(
+                actor=principal, action="doctype.delete", doctype=doctype,
+                payload=details, commit=False,
+            )
+        except Exception:
+            pass
+        self.conn.commit()
+        self.migration.meta_service.invalidate()
+        return details
+
     def get_draft(self, draft_id: str) -> dict[str, Any]:
         row = self.conn.execute(
             'SELECT * FROM "__Metadata Draft" WHERE id = %s', (draft_id,)
