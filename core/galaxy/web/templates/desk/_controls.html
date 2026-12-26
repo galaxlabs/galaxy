@@ -1,4 +1,4 @@
-{% macro value_display(field, value) -%}  {% if field.fieldtype == "Check" %}
+{% macro value_display(field, value, link_labels=none) -%}  {% if field.fieldtype == "Check" %}
     <span class="check-display inline-flex items-center gap-2 font-semibold text-slate-900"><span class="size-2 rounded-full {{ 'bg-emerald-500' if value else 'bg-slate-300' }}" aria-hidden="true"></span>{{ "Yes" if value else "No" }}</span>
   {% elif field.fieldtype == "Secret" %}
     <span class="font-mono text-sm text-slate-700" aria-label="Secret reference">{{ "********" if value else "Not set" }}</span>
@@ -8,7 +8,9 @@
     <span class="field-value block break-words font-medium text-slate-900">{{ value if value is not none and value != "" else "Not set" }}</span>
     {% if field.options %}<span class="sr-only">Allowed options: {{ field.options.replace("\n", ", ") }}</span>{% endif %}
   {% elif field.fieldtype == "Link" and value and (field.relation_target or field.options) %}
-    <a class="font-semibold text-indigo-700 hover:underline break-all" href="/records/{{ (field.relation_target or field.options)|urlencode }}/{{ value|urlencode }}">{{ value }} ↗</a>
+    {% set link_target = field.relation_target or field.options %}
+    {% set display_label = (link_labels.get((link_target, value)) if link_labels else none) or value %}
+    <a class="font-semibold text-indigo-700 hover:underline break-all" href="/records/{{ link_target|urlencode }}/{{ value|urlencode }}">{{ display_label }} ↗</a>
   {% elif field.fieldtype in ("Attach", "Attach Image") and value %}
     <span class="attachment-placeholder break-all font-mono text-sm text-slate-800">Attachment: {{ value }}</span>
   {% else %}
@@ -16,11 +18,11 @@
   {% endif %}
 {%- endmacro %}
 
-{% macro field_control(field, value, input_name, editable, doctype_name, input_id=none) -%}
+{% macro field_control(field, value, input_name, editable, doctype_name, input_id=none, link_labels=none) -%}
   {% set locked = not editable or field.read_only or field.immutable or field.sensitive %}
   {% set input_class = "mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950 shadow-sm placeholder:text-slate-400 focus:border-galaxy-600 focus:ring-3 focus:ring-galaxy-100 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-600" %}
   {% if locked %}
-    {{ value_display(field, value) }}
+    {{ value_display(field, value, link_labels) }}
   {% elif field.fieldtype == "Check" %}
     <input class="size-4 rounded border-slate-300 text-galaxy-600 accent-galaxy-600 focus:ring-3 focus:ring-galaxy-100" type="checkbox"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}" value="true"{% if value %} checked{% endif %}>
   {% elif field.fieldtype in ("Small Text", "Long Text", "Text", "Markdown", "Code", "JSON") %}
@@ -49,15 +51,15 @@
   {% endif %}
 {%- endmacro %}
 
-{% macro scalar_field(field, value, editable, doctype_name) -%}
+{% macro scalar_field(field, value, editable, doctype_name, link_labels=none) -%}
   {% set locked = not editable or field.read_only or field.immutable or field.sensitive %}
   <div class="form-field document-field min-w-0" data-field-shell="{{ field.fieldname }}"
        {% if field.depends_on %}data-depends-on='{{ field.depends_on|tojson }}'{% endif %}
        {% if field.visible_when %}data-visible-when='{{ field.visible_when|tojson }}'{% endif %}
        {% if field.required_when %}data-required-when='{{ field.required_when|tojson }}'{% endif %}
        {% if field.read_only_when %}data-read-only-when='{{ field.read_only_when|tojson }}'{% endif %}>
-    {% if locked %}<dl class="document-readonly"><dt id="label-{{ field.fieldname }}">{{ field.label }}</dt><dd id="field-{{ field.fieldname }}" class="control-wrap">{{ field_control(field, value, field.fieldname, editable, doctype_name) }}</dd></dl>
-    {% else %}<label class="document-label" id="label-{{ field.fieldname }}" for="input-{{ field.fieldname }}">{{ field.label }}{% if field.required %}<span class="required-mark" aria-hidden="true"> *</span><span class="sr-only"> required</span>{% endif %}</label><div id="field-{{ field.fieldname }}" class="control-wrap">{{ field_control(field, value, field.fieldname, editable, doctype_name, 'input-' ~ field.fieldname) }}</div>{% endif %}
+    {% if locked %}<dl class="document-readonly"><dt id="label-{{ field.fieldname }}">{{ field.label }}</dt><dd id="field-{{ field.fieldname }}" class="control-wrap">{{ field_control(field, value, field.fieldname, editable, doctype_name, none, link_labels) }}</dd></dl>
+    {% else %}<label class="document-label" id="label-{{ field.fieldname }}" for="input-{{ field.fieldname }}">{{ field.label }}{% if field.required %}<span class="required-mark" aria-hidden="true"> *</span><span class="sr-only"> required</span>{% endif %}</label><div id="field-{{ field.fieldname }}" class="control-wrap">{{ field_control(field, value, field.fieldname, editable, doctype_name, 'input-' ~ field.fieldname, link_labels) }}</div>{% endif %}
     {% if field.help_text or field.description %}<p class="field-help mt-1.5 text-xs leading-5 text-slate-600">{{ field.help_text or field.description }}</p>{% endif %}
     <p class="field-error mt-1 text-xs font-semibold text-red-700" data-field-error="{{ field.fieldname }}" aria-live="polite"></p>
   </div>

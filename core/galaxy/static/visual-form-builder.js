@@ -482,7 +482,7 @@
         <label class="vfb-prop">
           <span>Fieldname</span>
           <input type="text" data-vfb-prop="fieldname" value="${escapeHtml(field.fieldname)}" />
-          ${isReserved ? `<small style="color:#b91c1c;font-weight:600;">⚠ Reserved system name — choose a different fieldname.</small>` : ""}
+          <small data-vfb-reserved-warn style="color:#b91c1c;font-weight:600;${isReserved ? "" : "display:none;"}">⚠ Reserved system name — choose a different fieldname.</small>
         </label>
         <label class="vfb-prop">
           <span>Field type</span>
@@ -717,12 +717,23 @@
     syncToGrid();
     // Re-render canvas only on label/checkbox/type change so input keeps focus
     if (propEl.type === "checkbox" || key === "fieldtype") {
+      const focusKey = key;
       render();
+      const restored = root.querySelector(`[data-vfb-prop="${focusKey}"]`);
+      if (restored) restored.focus();
     } else {
       const canvasBody = root.querySelector("[data-vfb-canvas-body]");
       if (canvasBody) canvasBody.innerHTML = renderCanvas(buildTree());
       const inspTitle = root.querySelector(".vfb-inspector-head strong");
       if (inspTitle && key === "label") inspTitle.textContent = field.label || field.fieldname;
+      if (key === "fieldname") {
+        const warnEl = root.querySelector("[data-vfb-reserved-warn]");
+        if (warnEl) {
+          const isRes = !["Tab Break", "Section Break", "Column Break"].includes(field.fieldtype)
+            && RESERVED_FIELDNAMES.has((field.fieldname || "").trim().toLowerCase());
+          warnEl.style.display = isRes ? "" : "none";
+        }
+      }
     }
   });
 

@@ -64,14 +64,18 @@ def test_app_manifest_passes_galaxy_validator():
 
 
 def test_all_five_doctypes_are_valid():
-    doctype_dir = REPO_ROOT / "apps" / "contract_decoder" / "doctypes"
-    files = sorted(doctype_dir.glob("*.json"))
-    assert len(files) == 5
+    doctype_dir = REPO_ROOT / "apps" / "contract_decoder" / "modules" / "decoder" / "doctypes"
+    folders = sorted(p for p in doctype_dir.iterdir() if p.is_dir())
+    assert len(folders) == 5
 
     names = set()
     loaded = []
-    for path in files:
-        data = json.loads(path.read_text(encoding="utf-8"))
+    for folder in folders:
+        schema_path = folder / "schema.json"
+        assert schema_path.is_file()
+        assert (folder / "controller.py").is_file()
+        assert (folder / "tests.py").is_file()
+        data = json.loads(schema_path.read_text(encoding="utf-8"))
         assert data["module"] == "decoder"
         assert data["application"] == "contract_decoder"
         assert len(data["fields"]) >= 5

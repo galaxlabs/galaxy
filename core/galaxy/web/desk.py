@@ -177,6 +177,32 @@ def record_edit_client(request: Request):
     return _record_client_page(request, "edit")
 
 
+def _resolve_link_labels(data, bundle, record: dict) -> dict[tuple[str, str], str]:
+    """Resolve Link field raw IDs to their target DocType's title_field for display."""
+    labels: dict[tuple[str, str], str] = {}
+    if not isinstance(record, dict):
+        return labels
+    for field in bundle.fields:
+        if field.fieldtype != "Link":
+            continue
+        target = getattr(field, "relation_target", None) or getattr(field, "options", None)
+        value = record.get(field.fieldname)
+        if not target or not value or not isinstance(value, str):
+            continue
+        try:
+            target_bundle = data.doctype_bundle(target)
+            title_field = target_bundle.doctype_properties.get("title_field")
+            if not title_field:
+                continue
+            target_rec = data.record(target_bundle, value)
+            display = target_rec.get(title_field)
+            if isinstance(display, str) and display.strip():
+                labels[(target, value)] = display.strip()
+        except Exception:
+            continue
+    return labels
+
+
 def _record_page(request: Request, mode: str):
     redir = _guard(request)
     if redir:
@@ -203,6 +229,7 @@ def _record_page(request: Request, mode: str):
             form_context = data.form_context(
                 bundle, record, child_bundle_map
             )
+            link_labels = _resolve_link_labels(data, bundle, record) if mode == "view" else {}
         except (KeyError, DocumentNotFoundError, DocumentStorageError):
             return _not_found(f"{doctype} record not found")
         except DocumentPermissionError as exc:
@@ -216,6 +243,7 @@ def _record_page(request: Request, mode: str):
             "protected": data.is_protected(bundle),
             "csrf_token": _csrf_token(request),
             "form_context": form_context,
+            "link_labels": link_labels,
             "form_asset_version": (
                 Path(static_dir(), "desk-form.js").stat().st_mtime_ns
             ),
