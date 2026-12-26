@@ -170,6 +170,13 @@ def record_detail_client(request: Request):
 
 
 def record_edit(request: Request):
+    if (
+        request.path_params.get("doctype") == "DocType"
+        and request.query_params.get("raw") != "1"
+    ):
+        from urllib.parse import quote
+        docname = request.path_params["docname"]
+        return RedirectResponse(f"/studio/doctypes/{quote(docname, safe='')}", status_code=303)
     return _record_page(request, "edit")
 
 

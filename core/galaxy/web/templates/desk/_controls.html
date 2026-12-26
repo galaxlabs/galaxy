@@ -53,7 +53,8 @@
 
 {% macro scalar_field(field, value, editable, doctype_name, link_labels=none) -%}
   {% set locked = not editable or field.read_only or field.immutable or field.sensitive %}
-  <div class="form-field document-field min-w-0" data-field-shell="{{ field.fieldname }}"
+  {% set is_wide = field.fieldtype in ("Small Text", "Long Text", "Text", "Markdown", "Code", "JSON", "Multi Select", "Table", "Table MultiSelect") %}
+  <div class="form-field document-field {{ 'document-field-wide' if is_wide else 'document-field-compact' }} min-w-0" data-field-shell="{{ field.fieldname }}"
        {% if field.depends_on %}data-depends-on='{{ field.depends_on|tojson }}'{% endif %}
        {% if field.visible_when %}data-visible-when='{{ field.visible_when|tojson }}'{% endif %}
        {% if field.required_when %}data-required-when='{{ field.required_when|tojson }}'{% endif %}

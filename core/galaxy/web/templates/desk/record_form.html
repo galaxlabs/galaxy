@@ -67,7 +67,7 @@
       {% for tab in doctype.layout.tabs %}<div class="tab-panel document-tab-panel" role="tabpanel" id="panel-{{ tab.key }}" aria-labelledby="tab-{{ tab.key }}" tabindex="0"{% if not loop.first %} hidden{% endif %}>
         {% for section in tab.sections %}<section class="form-section document-section" aria-labelledby="section-{{ section.key }}">
           <div class="section-heading"><div><p class="eyebrow">Section {{ loop.index }}</p><h2 id="section-{{ section.key }}">{{ section.label }}</h2></div><span>{{ section.columns|map(attribute='children')|map('length')|sum }} items</span></div>
-          <div class="form-columns document-fields">
+          <div class="form-columns document-fields{% if section.columns|length == 1 %} single-column-auto-grid{% endif %}">
             {% for column in section.columns %}<div class="form-column">
               {% for item in column.children %}{% set field = (all_fields|selectattr('fieldname', 'equalto', item.fieldname)|first) %}
                 {% if field and not field.hidden and field.category != 'layout' and (not field.is_system or (field.fieldname == 'name' and not (mode == 'new' and doctype.title_field and not field.required))) %}

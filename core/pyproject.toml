@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "galaxy-framework"
-version = "0.1.0"
-description = "Galaxy Framework — Foundation Part 1: kernel bootstrap, core metadata, field types, compiled metadata."
+version = "0.6.6"
+description = "Galaxy Framework - metadata-driven, local-first, multi-tenant application engine."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Proprietary" }
