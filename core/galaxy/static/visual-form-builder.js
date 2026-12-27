@@ -51,7 +51,11 @@
     },
   ];
 
-  const ALL_FIELD_TYPES = FIELD_GROUPS.flatMap((g) => g.items.map((i) => i.type));
+  const LAYOUT_TYPES = new Set(["Tab Break", "Section Break", "Column Break"]);
+  const ALL_FIELD_TYPES = FIELD_GROUPS
+    .flatMap((g) => g.items.map((i) => i.type))
+    .sort((a, b) => a.localeCompare(b));
+  const DATA_FIELD_TYPES = ALL_FIELD_TYPES.filter((t) => !LAYOUT_TYPES.has(t));
   const OPTIONS_TYPES = new Set(["Select", "Multi Select", "Link"]);
   const CHILD_TYPES = new Set(["Table", "Table MultiSelect"]);
 
@@ -294,12 +298,14 @@
   function renderPalette() {
     const q = state.search.trim().toLowerCase();
     const groupsHtml = FIELD_GROUPS.map((group) => {
-      const items = group.items.filter(
-        (item) =>
-          !q ||
-          item.label.toLowerCase().includes(q) ||
-          item.type.toLowerCase().includes(q),
-      );
+      const items = [...group.items]
+        .sort((a, b) => group.name === "Layout" ? 0 : a.label.localeCompare(b.label))
+        .filter(
+          (item) =>
+            !q ||
+            item.label.toLowerCase().includes(q) ||
+            item.type.toLowerCase().includes(q),
+        );
       if (items.length === 0) return "";
       return `
         <div class="vfb-palette-group">
@@ -382,7 +388,6 @@
         `,
           )
           .join("")}
-        <button type="button" class="vfb-tab-add" data-vfb-add-tab>+ Tab</button>
       </div>
     `;
 
@@ -464,7 +469,7 @@
                   <div class="vfb-quick-add">
                     <select data-vfb-quick-add="${colInsertIdx}" aria-label="Add field to column ${colIdx + 1}">
                       <option value="">+ Add field...</option>
-                      ${ALL_FIELD_TYPES.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("")}
+                      ${DATA_FIELD_TYPES.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("")}
                     </select>
                   </div>
                 </div>
@@ -517,13 +522,20 @@
       .replace(/^(\d)/, "f_$1");
 
   function renderInspector() {
+    const sidebarActions = `
+      <div class="vfb-sidebar-actions" style="display:flex;gap:6px;padding:8px 12px;border-block-end:1px solid var(--gx-border,#e5e7eb);background:var(--gx-surface-alt,#f8fafc);">
+        <button type="button" class="btn btn-secondary vfb-btn-sm" data-vfb-add-tab style="flex:1;justify-content:center;">+ Add Tab</button>
+        <button type="button" class="btn btn-secondary vfb-btn-sm" data-vfb-add-section style="flex:1;justify-content:center;">+ Section</button>
+      </div>
+    `;
     const field = state.fields.find((f) => f._uid === state.selectedUid);
     if (!field) {
       return `
+        ${sidebarActions}
         <div class="vfb-inspector-empty">
           <strong>Field inspector</strong>
           <p>Click any Tab, Section, or Field on the canvas to edit its properties live.</p>
-          <p class="vfb-tip">Tip: Double-click any label on the canvas to rename it inline.</p>
+          <p class="vfb-tip">Tip: Use <strong>+ Add Tab</strong> above or click <strong>+ Add field...</strong> inside any column.</p>
         </div>
       `;
     }
@@ -542,6 +554,7 @@
     const showGlobalSearch = ["Data", "Select", "Table", "Text", "Text Editor", "Link", "Small Text", "Long Text", "Read Only"].includes(ft);
     const showQuickEntry = !["Tab Break", "Table"].includes(ft);
     return `
+      ${sidebarActions}
       <div class="vfb-inspector-head">
         <div>
           <span class="vfb-eyebrow">${escapeHtml(field.fieldtype)}</span>
