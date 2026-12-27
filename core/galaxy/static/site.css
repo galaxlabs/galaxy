@@ -1141,7 +1141,7 @@ tr[data-child-row].is-row-expanded > td.row-actions { grid-column: 1 / -1; flex-
 }
 
 body {
-  background: var(--gx-canvas) !important;
+  background: var(--gx-canvas);
   color: var(--gx-ink);
 }
 
@@ -1795,11 +1795,26 @@ body {
   gap: 6px;
 }
 :root[data-theme="dark"] {
+  --bg: #020617;
+  --panel: #0f172a;
+  --border: #334155;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --accent: #818cf8;
+  --accent-dark: #6366f1;
+  --gx-canvas: #020617;
   --gx-surface: #0f172a;
   --gx-surface-alt: #1e293b;
   --gx-border: #334155;
+  --gx-border-strong: #475569;
+  --gx-ink: #f1f5f9;
   --gx-text: #f1f5f9;
   --gx-muted: #94a3b8;
+  --gx-hover: #1e293b;
+  --gx-active-bg: #1e293b;
+  --gx-active-ink: #c7d2fe;
+  --gx-primary: #e2e8f0;
+  --gx-primary-hover: #f8fafc;
   --gx-accent: #818cf8;
   color-scheme: dark;
 }
@@ -1814,16 +1829,68 @@ body {
 :root[data-theme="dark"] .studio-canvas,
 :root[data-theme="dark"] .studio-sidebar,
 :root[data-theme="dark"] .gx-notif-panel,
-:root[data-theme="dark"] .gx-ui-dialog {
+:root[data-theme="dark"] .gx-ui-dialog,
+:root[data-theme="dark"] .gx-cmd-dialog,
+:root[data-theme="dark"] .gx-col-menu,
+:root[data-theme="dark"] .gx-dropdown-menu,
+:root[data-theme="dark"] .list-toolbar,
+:root[data-theme="dark"] .gx-list-footer {
   background: var(--gx-surface);
   border-color: var(--gx-border);
   color: var(--gx-text);
 }
+:root[data-theme="dark"] .gx-ui-sidebar .gx-sidebar-nav a {
+  color: #cbd5e1;
+}
+:root[data-theme="dark"] .gx-ui-sidebar .gx-sidebar-nav a svg {
+  color: #94a3b8;
+}
+:root[data-theme="dark"] .gx-icon-btn,
+:root[data-theme="dark"] .gx-site-pill,
+:root[data-theme="dark"] .gx-bar-search,
+:root[data-theme="dark"] .gx-bar-search kbd,
+:root[data-theme="dark"] .gx-user-chip,
+:root[data-theme="dark"] .list-search,
+:root[data-theme="dark"] .gx-toolbar-btn,
+:root[data-theme="dark"] .gx-page-sizes,
+:root[data-theme="dark"] .btn.btn-secondary,
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select {
+  background: var(--gx-surface-alt);
+  border-color: var(--gx-border);
+  color: var(--gx-text);
+}
+:root[data-theme="dark"] .modern-list-table th,
+:root[data-theme="dark"] .modern-list-table thead th:last-child,
+:root[data-theme="dark"] .list-actions,
+:root[data-theme="dark"] .row-actions {
+  background: var(--gx-surface-alt);
+  color: #e2e8f0;
+  border-color: var(--gx-border);
+}
+:root[data-theme="dark"] .modern-list-table td {
+  color: #cbd5e1;
+  border-color: var(--gx-border);
+}
+:root[data-theme="dark"] .modern-list-table tbody tr:hover,
 :root[data-theme="dark"] .gx-sidebar-nav a:hover,
 :root[data-theme="dark"] .application-row:hover,
 :root[data-theme="dark"] .quick-links a:hover,
 :root[data-theme="dark"] .gx-cmd-trigger {
-  background: var(--gx-surface-alt);
+  background: var(--gx-hover);
+  color: var(--gx-text);
+}
+:root[data-theme="dark"] .dashboard-page,
+:root[data-theme="dark"] .list-page,
+:root[data-theme="dark"] .document-page,
+:root[data-theme="dark"] .studio-page {
+  background: #020617;
+}
+:root[data-theme="dark"] .btn {
+  color: #0f172a;
+}
+:root[data-theme="dark"] .btn.btn-secondary {
   color: var(--gx-text);
 }
 

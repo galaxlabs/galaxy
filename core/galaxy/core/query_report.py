@@ -13,7 +13,24 @@ import re
 from typing import Any
 
 _FORBIDDEN_RE = re.compile(
-    r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|COPY|VACUUM|REINDEX|SET|DO|CALL|EXECUTE)\b",
+    r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|COPY|VACUUM|REINDEX|SET|DO|CALL|EXECUTE|INTO|LOCK|LISTEN|NOTIFY|LOAD|DISCARD|RESET|CHECKPOINT|CLUSTER|ANALYZE|EXPLAIN|PREPARE|DEALLOCATE)\b",
+    re.IGNORECASE,
+)
+_FORBIDDEN_FOR_LOCK_RE = re.compile(
+    r"\bFOR\s+(UPDATE|NO\s+KEY\s+UPDATE|SHARE|KEY\s+SHARE)\b",
+    re.IGNORECASE,
+)
+_FORBIDDEN_FUNCTIONS_RE = re.compile(
+    r"\b(lo_create|lo_import|lo_export|lo_unlink|lo_put|lo_get|lo_from_bytea|"
+    r"pg_terminate_backend|pg_cancel_backend|pg_reload_conf|pg_rotate_logfile|"
+    r"pg_read_file|pg_read_binary_file|pg_ls_dir|pg_stat_file|pg_sleep|"
+    r"set_config|dblink\w*|query_to_xml\w*|copy_\w*|nextval|setval)\s*\(",
+    re.IGNORECASE,
+)
+_FORBIDDEN_IDENTIFIERS_RE = re.compile(
+    r"\b(password_hash|token_hash|api_secret|totp_secret|secret_hash|"
+    r"__User|__Session|__API\s+Token|__API\s+Key|"
+    r"pg_shadow|pg_authid|pg_roles|pg_catalog|information_schema)\b",
     re.IGNORECASE,
 )
 
@@ -23,22 +40,26 @@ class QueryReportError(ValueError):
 
 
 def validate_select_sql(sql_text: str) -> str:
-    """Validate that ``sql_text`` is a single read-only SELECT/WITH statement."""
+    """Validate that ``sql_text`` is a single safe read-only SELECT/WITH statement."""
     cleaned = (sql_text or "").strip()
     if not cleaned:
         raise QueryReportError("Report SQL cannot be empty.")
-    # Strip trailing semicolon only; reject embedded semicolons (multi-statement).
     if cleaned.endswith(";"):
         cleaned = cleaned[:-1].strip()
     if ";" in cleaned:
         raise QueryReportError("Multiple SQL statements are not allowed.")
-    # Strip line comments and block comments before keyword checks
-    no_comments = re.sub(r"--[^\n]*", " ", cleaned)
-    no_comments = re.sub(r"/\*.*?\*/", " ", no_comments, flags=re.DOTALL).strip()
-    if not re.match(r"^(SELECT|WITH)\b", no_comments, re.IGNORECASE):
+    # Reject SQL comments outright to prevent nested-comment smuggling (BUG-042)
+    if "/*" in cleaned or "*/" in cleaned or "--" in cleaned:
+        raise QueryReportError("SQL comments are not allowed in Query Reports.")
+    if not re.match(r"^(SELECT|WITH)\b", cleaned, re.IGNORECASE):
         raise QueryReportError("Only SELECT or WITH queries are permitted in Query Reports.")
-    if _FORBIDDEN_RE.search(no_comments):
+    if _FORBIDDEN_RE.search(cleaned) or _FORBIDDEN_FOR_LOCK_RE.search(cleaned):
         raise QueryReportError("Report SQL contains a forbidden mutating or DDL keyword.")
+    if _FORBIDDEN_FUNCTIONS_RE.search(cleaned):
+        raise QueryReportError("Report SQL calls a forbidden system or side-effecting function.")
+    unquoted = cleaned.replace('"', "")
+    if _FORBIDDEN_IDENTIFIERS_RE.search(unquoted):
+        raise QueryReportError("Report SQL references a protected system table or credential column.")
     return cleaned
 
 
@@ -53,8 +74,18 @@ def run_query_report(
     safe_sql = validate_select_sql(sql_text)
     limit = max(1, min(int(max_rows), 5000))
     wrapped = f"SELECT * FROM ({safe_sql}) AS _galaxy_report LIMIT {limit}"
-    cur = conn.execute(wrapped, params or ())
-    rows_raw = cur.fetchall()
+    if hasattr(conn, "transaction"):
+        with conn.transaction():
+            try:
+                conn.execute("SET LOCAL TRANSACTION READ ONLY")
+                conn.execute("SET LOCAL statement_timeout = '5000ms'")
+            except Exception:
+                pass
+            cur = conn.execute(wrapped, params or ())
+            rows_raw = cur.fetchall()
+    else:
+        cur = conn.execute(wrapped, params or ())
+        rows_raw = cur.fetchall()
     rows: list[dict[str, Any]] = []
     columns: list[str] = []
     for r in rows_raw:
