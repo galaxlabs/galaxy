@@ -147,11 +147,48 @@ class DocumentService:
             column = self._column(bundle, fieldname)
             if column not in physical:
                 raise DocumentValidationError(f"unstored filter field: {fieldname!r}")
+            col_ident = sql.Identifier(column)
             if value is None:
-                clauses.append(sql.SQL("{} IS NULL").format(sql.Identifier(column)))
+                clauses.append(sql.SQL("{} IS NULL").format(col_ident))
+            elif isinstance(value, (list, tuple)) and len(value) == 2 and isinstance(value[0], str):
+                op = value[0].strip().lower()
+                operand = value[1]
+                if op in {"=", "!=", ">", ">=", "<", "<="}:
+                    if operand is None and op in {"=", "!="}:
+                        clauses.append(sql.SQL("{} IS NULL" if op == "=" else "{} IS NOT NULL").format(col_ident))
+                    else:
+                        coerced = self._coerce_validate(field, operand, filters)
+                        clauses.append(sql.SQL(f"{{}} {op} %s").format(col_ident))
+                        params.append(self._db_value(field, coerced, physical[column]))
+                elif op in {"like", "ilike"}:
+                    if not isinstance(operand, str) or len(operand) > 200:
+                        raise DocumentValidationError(f"invalid {op} operand for {fieldname!r}")
+                    clauses.append(sql.SQL("CAST({} AS TEXT) ILIKE %s").format(col_ident))
+                    params.append(operand)
+                elif op in {"in", "not in"}:
+                    if not isinstance(operand, (list, tuple)) or not operand or len(operand) > 200:
+                        raise DocumentValidationError(f"invalid {op} operand for {fieldname!r}")
+                    coerced_list = [
+                        self._db_value(field, self._coerce_validate(field, item, filters), physical[column])
+                        for item in operand
+                    ]
+                    if op == "in":
+                        clauses.append(sql.SQL("{} = ANY(%s)").format(col_ident))
+                    else:
+                        clauses.append(sql.SQL("NOT ({} = ANY(%s))").format(col_ident))
+                    params.append(coerced_list)
+                elif op == "between":
+                    if not isinstance(operand, (list, tuple)) or len(operand) != 2:
+                        raise DocumentValidationError(f"between operand for {fieldname!r} requires [low, high]")
+                    low = self._db_value(field, self._coerce_validate(field, operand[0], filters), physical[column])
+                    high = self._db_value(field, self._coerce_validate(field, operand[1], filters), physical[column])
+                    clauses.append(sql.SQL("{} BETWEEN %s AND %s").format(col_ident))
+                    params.extend([low, high])
+                else:
+                    raise DocumentValidationError(f"unsupported filter operator: {op!r}")
             else:
                 coerced = self._coerce_validate(field, value, filters)
-                clauses.append(sql.SQL("{} = %s").format(sql.Identifier(column)))
+                clauses.append(sql.SQL("{} = %s").format(col_ident))
                 params.append(self._db_value(field, coerced, physical[column]))
         if not query.get("include_archived") and "is_archived" in physical:
             clauses.append(sql.SQL("{} = FALSE").format(sql.Identifier("is_archived")))
@@ -256,6 +293,26 @@ class DocumentService:
             params.extend(pattern for _ in search_fields)
         if "is_archived" in physical:
             clauses.append(sql.SQL("{} = FALSE").format(sql.Identifier("is_archived")))
+        if "owner" in physical and hasattr(self.policy, "owner_filter"):
+            required_owner = self.policy.owner_filter(context, "read", bundle)
+            if required_owner is not None:
+                clauses.append(sql.SQL("{} = %s").format(sql.Identifier("owner")))
+                params.append(required_owner)
+        if hasattr(self.policy, "user_permission_sql_constraints"):
+            for up_field, allowed_vals in self.policy.user_permission_sql_constraints(context, bundle):
+                if up_field == "name":
+                    if "name" in physical:
+                        clauses.append(sql.SQL("{} = ANY(%s)").format(sql.Identifier("name")))
+                        params.append(list(allowed_vals))
+                elif up_field in bundle.field_map:
+                    up_col = self._column(bundle, up_field)
+                    if up_col in physical:
+                        clauses.append(
+                            sql.SQL("({} IS NULL OR {} = ANY(%s))").format(
+                                sql.Identifier(up_col), sql.Identifier(up_col)
+                            )
+                        )
+                        params.append(list(allowed_vals))
         where = sql.SQL(" WHERE ") + sql.SQL(" AND ").join(clauses) if clauses else sql.SQL("")
         name_column = sql.Identifier(self._column(bundle, "name"))
         title = title_field if title_field in search_fields else "name"

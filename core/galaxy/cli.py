@@ -803,6 +803,33 @@ def main(argv: list[str] | None = None) -> int:
                           help="seconds between polls in daemon mode")
     p_worker.set_defaults(func=cmd_worker)
 
+    def cmd_backup(args) -> int:
+        from galaxy.core.backup import backup_site
+
+        cfg = _get_site(args)
+        result = backup_site(cfg)
+        print(_json_value(result))
+        return 0
+
+    def cmd_restore(args) -> int:
+        from galaxy.core.backup import restore_site
+
+        cfg = _get_site(args)
+        result = restore_site(cfg, Path(args.file), verify_sha256=not args.skip_verify)
+        print(_json_value(result))
+        return 0
+
+    p_backup = sub.add_parser("backup", parents=[common],
+                              help="create a SHA-256 verified database backup")
+    p_backup.set_defaults(func=cmd_backup)
+
+    p_restore = sub.add_parser("restore", parents=[common],
+                               help="restore a database backup file")
+    p_restore.add_argument("file", help="path to backup .sql file")
+    p_restore.add_argument("--skip-verify", action="store_true",
+                           help="skip SHA-256 verification")
+    p_restore.set_defaults(func=cmd_restore)
+
     args = parser.parse_args(argv)
     try:
         return args.func(args)
