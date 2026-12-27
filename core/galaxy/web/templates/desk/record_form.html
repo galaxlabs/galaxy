@@ -44,20 +44,21 @@
         <a href="/api/v1/export/{{ doctype.name|urlencode }}?fmt=json" role="menuitem">Export JSON</a>
         <a href="/studio/doctypes/{{ doctype.name|urlencode }}" role="menuitem">Edit DocType</a>
         <div class="gx-dropdown-sep"></div>
-        <button type="button" onclick="window.location.reload()" role="menuitem">Reload</button>
+        <button type="button" data-reload-page role="menuitem">Reload</button>
       </div>
     </details>
     <details class="gx-dropdown" data-form-actions>
       <summary class="btn btn-secondary">Actions ▾</summary>
       <div class="gx-dropdown-menu" role="menu">
         {% if capabilities.create %}<a href="/records/{{ doctype.name|urlencode }}/new" role="menuitem">New {{ doctype.label }}</a>{% endif %}
-        <button type="button" onclick="const m=document.querySelector('[data-meta-toggle]'); if(m){m.open=!m.open; m.scrollIntoView({behavior:'smooth',block:'nearest'});}" role="menuitem">Toggle Metadata</button>
+        <button type="button" data-toggle-metadata role="menuitem">Toggle Metadata</button>
         {% if mode == "view" and capabilities.delete %}
         <div class="gx-dropdown-sep"></div>
         <button type="button" class="is-danger" data-delete-record role="menuitem">Delete</button>
         {% endif %}
       </div>
     </details>
+    {% if mode != "view" %}<button class="btn" type="submit" form="galaxy-record-form">{{ "Create document" if mode == "new" else "Save changes" }}</button>{% endif %}
   </div>
 </header>
 
@@ -82,17 +83,18 @@
 </div>{% endif %}
 <div class="alert alert-error validation-summary" data-validation-summary role="alert" tabindex="-1" hidden><strong>Unable to save.</strong><ul></ul></div>
 
-<div class="document-workspace">
-  <aside class="form-outline" aria-labelledby="outline-title" data-form-outline>
+{% set total_sections = doctype.layout.tabs|map(attribute='sections')|map('length')|sum %}
+<div class="document-workspace"{% if total_sections <= 1 %} style="grid-template-columns:minmax(0,1fr);"{% endif %}>
+  {% if total_sections > 1 %}<aside class="form-outline" aria-labelledby="outline-title" data-form-outline>
     <div class="outline-heading"><span class="outline-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5h14M5 12h14M5 19h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="5" r="1" fill="currentColor"/><circle cx="8" cy="12" r="1" fill="currentColor"/><circle cx="8" cy="19" r="1" fill="currentColor"/></svg></span><div><p class="eyebrow">Navigation</p><h2 id="outline-title">Outline</h2></div></div>
     <ol class="outline-list">
       {% for tab in doctype.layout.tabs %}<li><a href="#tab-{{ tab.key }}"><span>{{ loop.index|string }}</span>{{ tab.label }}</a><ul>{% for section in tab.sections %}<li><a href="#section-{{ section.key }}">{{ section.label }}</a></li>{% endfor %}</ul></li>{% endfor %}
     </ol>
     <div class="outline-help"><strong>{{ "Create mode" if mode == "new" else ("Edit mode" if mode == "edit" else "View mode") }}</strong><span>{{ "Complete required fields, then create the document." if mode == "new" else ("Changes are validated by the server before saving." if mode == "edit" else "Use Edit to update this document when permitted.") }}</span></div>
-  </aside>
+  </aside>{% endif %}
 
   {% set all_fields = doctype.fields + doctype.standard_fields %}
-  <form class="metadata-form document-form" data-record-form data-mode="{{ mode }}" data-doctype="{{ doctype.name }}" data-docname="{{ record.name or '' }}" data-revision="{{ record.revision or 0 }}" data-csrf-token="{{ csrf_token }}" novalidate>
+  <form id="galaxy-record-form" class="metadata-form document-form" data-record-form data-mode="{{ mode }}" data-doctype="{{ doctype.name }}" data-docname="{{ record.name or '' }}" data-revision="{{ record.revision or 0 }}" data-csrf-token="{{ csrf_token }}" novalidate>
     <div class="tabs" data-tabs>
       <div class="document-tabs" role="tablist" aria-label="{{ doctype.label }} sections">
         {% for tab in doctype.layout.tabs %}<button type="button" role="tab" id="tab-{{ tab.key }}" aria-controls="panel-{{ tab.key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}"><span>{{ tab.label }}</span><small>{{ tab.sections|length }}</small></button>{% endfor %}

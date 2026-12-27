@@ -250,6 +250,92 @@
     });
   }
 
+  function openRowEditor(grid, row, body) {
+    let dlg = document.getElementById("gx-row-editor-dialog");
+    if (dlg) dlg.remove();
+    dlg = document.createElement("dialog");
+    dlg.id = "gx-row-editor-dialog";
+    dlg.className = "gx-dialog";
+    dlg.style.width = "min(560px, 94vw)";
+
+    const head = document.createElement("div");
+    head.className = "gx-dialog-head";
+    const rowIdx = Array.from(body.querySelectorAll("[data-child-row]")).indexOf(row) + 1;
+    const h3 = document.createElement("h3");
+    h3.textContent = `Editing Row #${rowIdx}`;
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "gx-icon-btn";
+    closeBtn.textContent = "×";
+    closeBtn.addEventListener("click", () => dlg.close());
+    head.append(h3, closeBtn);
+
+    const content = document.createElement("div");
+    content.className = "gx-dialog-body";
+    content.style.maxHeight = "65vh";
+    content.style.overflowY = "auto";
+    row.querySelectorAll("td[data-child-field-shell]").forEach((td) => {
+      const ctrl = td.querySelector("[data-field]");
+      if (!ctrl) return;
+      const wrap = document.createElement("label");
+      wrap.style.cssText = "display:grid;gap:4px;font-size:12.5px;font-weight:600;";
+      wrap.textContent = td.dataset.label || ctrl.dataset.field;
+      const clone = ctrl.cloneNode(true);
+      clone.removeAttribute("id");
+      clone.removeAttribute("name");
+      if (ctrl.type === "checkbox") clone.checked = ctrl.checked;
+      else clone.value = ctrl.value;
+      const sync = () => {
+        if (ctrl.type === "checkbox") ctrl.checked = clone.checked;
+        else ctrl.value = clone.value;
+        ctrl.dispatchEvent(new Event("input", {bubbles: true}));
+        ctrl.dispatchEvent(new Event("change", {bubbles: true}));
+      };
+      clone.addEventListener("input", sync);
+      clone.addEventListener("change", sync);
+      wrap.append(clone);
+      content.append(wrap);
+    });
+
+    const foot = document.createElement("div");
+    foot.className = "gx-dialog-foot";
+    const dupBtn = document.createElement("button");
+    dupBtn.type = "button";
+    dupBtn.className = "btn btn-secondary";
+    dupBtn.textContent = "Duplicate";
+    dupBtn.addEventListener("click", () => {
+      const copy = row.cloneNode(true);
+      copy.querySelectorAll("[data-child-system]").forEach((el) => el.remove());
+      row.after(copy);
+      reindex(grid);
+      applyConditions();
+      dlg.close();
+    });
+    const doneBtn = document.createElement("button");
+    doneBtn.type = "button";
+    doneBtn.className = "btn";
+    doneBtn.textContent = "Done";
+    doneBtn.addEventListener("click", () => dlg.close());
+    foot.append(dupBtn, doneBtn);
+
+    dlg.append(head, content, foot);
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+    document.body.append(dlg);
+    if (typeof dlg.showModal === "function") dlg.showModal();
+    else dlg.setAttribute("open", "");
+  }
+
+  document.querySelectorAll("[data-toggle-metadata]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      btn.closest("details")?.removeAttribute("open");
+      const meta = document.querySelector("[data-meta-toggle]");
+      if (meta) { meta.open = !meta.open; meta.scrollIntoView({behavior: "smooth", block: "nearest"}); }
+    });
+  });
+  document.querySelectorAll("[data-reload-page]").forEach((btn) => {
+    btn.addEventListener("click", () => window.location.reload());
+  });
+
   form.querySelectorAll("[data-child-grid]").forEach((grid) => {
     grid.addEventListener("click", (event) => {
       const button = event.target.closest("button");
@@ -258,6 +344,16 @@
       const row = button.closest("[data-child-row]");
       if (button.matches("[data-add-row]")) {
         body.append(grid.querySelector("template").content.cloneNode(true));
+      } else if (button.matches("[data-expand-row]") && row) {
+        openRowEditor(grid, row, body);
+        return;
+      } else if (button.matches("[data-insert-below]") && row) {
+        const frag = grid.querySelector("template").content.cloneNode(true);
+        row.after(frag);
+      } else if (button.matches("[data-duplicate-row]") && row) {
+        const copy = row.cloneNode(true);
+        copy.querySelectorAll("[data-child-system]").forEach((el) => el.remove());
+        row.after(copy);
       } else if (button.matches("[data-remove-row]")) {
         row.remove();
       } else if (button.matches("[data-move-up]") && row.previousElementSibling) {
