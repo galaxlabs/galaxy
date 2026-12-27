@@ -4,17 +4,17 @@
 {% block content %}
 <section class="dashboard-hero" aria-labelledby="dashboard-title">
   <div>
-    <p class="eyebrow">System overview</p>
-    <h1 id="dashboard-title">Dashboard</h1>
+    <p class="eyebrow">{{ t('System overview') }}</p>
+    <h1 id="dashboard-title">{{ t('Dashboard') }}</h1>
     <p class="hero-copy">Your framework workspace for applications, metadata, and runtime operations.</p>
   </div>
   <div class="hero-actions">
     <a class="btn btn-secondary" href="/console">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h3l2-5 4 10 2-5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      Runtime status
+      {{ t('Runtime status') }}
     </a>
     <a class="btn" href="/records">
-      Browse records
+      {{ t('Browse records') }}
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 18 6-6-6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
   </div>
@@ -77,12 +77,19 @@
 
   <section class="panel dashboard-panel" aria-labelledby="quick-access-title">
     <div class="panel-heading">
-      <div><p class="eyebrow">Shortcuts</p><h2 id="quick-access-title">Quick access</h2></div>
+      <div><p class="eyebrow">{{ t('Shortcuts') }}</p><h2 id="quick-access-title">{{ t('Quick access') }}</h2></div>
     </div>
     <div class="quick-links">
+      {% if workspace and workspace.shortcuts %}
+      {% for sc in workspace.shortcuts %}
+      <a href="{{ sc.href }}"><span class="quick-icon quick-indigo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M8 9h8M8 13h8M8 17h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span><strong>{{ t(sc.label) }}</strong></span><span class="quick-arrow">›</span></a>
+      {% endfor %}
+      {% else %}
       <a href="/records"><span class="quick-icon quick-indigo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M8 9h8M8 13h8M8 17h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span><strong>Browse DocTypes</strong><small>Explore metadata and records</small></span><span class="quick-arrow">›</span></a>
       <a href="/records/DocType"><span class="quick-icon quick-cyan" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5h14v14H5zM9 5v14M5 10h14" stroke="currentColor" stroke-width="1.7"/></svg></span><span><strong>DocType definitions</strong><small>Inspect framework models</small></span><span class="quick-arrow">›</span></a>
+      <a href="/studio/reports"><span class="quick-icon quick-amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><strong>{{ t('Query Reports') }}</strong><small>Run safe SQL reports</small></span><span class="quick-arrow">›</span></a>
       <a href="/console"><span class="quick-icon quick-emerald" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h3l2-5 4 10 2-5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><strong>Operations Console</strong><small>Review health and runtime state</small></span><span class="quick-arrow">›</span></a>
+      {% endif %}
     </div>
   </section>
 </div>

@@ -52,10 +52,38 @@ def dashboard(request: Request):
             "migrations": data.count("Migration Record"),
             "users": data.count("User"),
         }
+        from galaxy.core.workspace import (
+            NumberCard,
+            WorkspaceDefinition,
+            WorkspaceShortcut,
+            filter_workspace_for_roles,
+        )
+        default_ws = WorkspaceDefinition(
+            name="home",
+            module="Core",
+            title="Home",
+            cards=(
+                NumberCard("applications", "Applications", "Application", color_token="indigo"),
+                NumberCard("modules", "Modules", "Module Def", color_token="blue"),
+                NumberCard("doctypes", "DocTypes", "DocType", color_token="cyan"),
+                NumberCard("fields", "Fields", "DocField", color_token="emerald"),
+                NumberCard("migrations", "Migrations", "Migration Record", color_token="amber"),
+                NumberCard("users", "Users", "User", color_token="violet"),
+            ),
+            shortcuts=(
+                WorkspaceShortcut("Browse DocTypes", "/records"),
+                WorkspaceShortcut("DocType definitions", "/records/DocType"),
+                WorkspaceShortcut("Query Reports", "/studio/reports", ("System Manager", "Administrator")),
+                WorkspaceShortcut("Operations Console", "/console", ("System Manager", "Administrator")),
+            ),
+        )
+        user_roles = data.context.roles if hasattr(data, "context") and hasattr(data.context, "roles") else ()
+        workspace = filter_workspace_for_roles(default_ws, user_roles)
         return render("desk/dashboard.html", {
             "user": get_session_user(request), "stats": stats,
             "applications": data.applications(),
             "doctypes": [data.bundle_dict(bundle) for bundle in bundles],
+            "workspace": workspace,
         })
     finally:
         conn.close()

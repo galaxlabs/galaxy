@@ -1807,3 +1807,132 @@ body {
   background: #020617;
   color: var(--gx-text);
 }
+:root[data-theme="dark"] .gx-ui-bar,
+:root[data-theme="dark"] .gx-ui-sidebar,
+:root[data-theme="dark"] .panel,
+:root[data-theme="dark"] .stat,
+:root[data-theme="dark"] .studio-canvas,
+:root[data-theme="dark"] .studio-sidebar,
+:root[data-theme="dark"] .gx-notif-panel,
+:root[data-theme="dark"] .gx-ui-dialog {
+  background: var(--gx-surface);
+  border-color: var(--gx-border);
+  color: var(--gx-text);
+}
+:root[data-theme="dark"] .gx-sidebar-nav a:hover,
+:root[data-theme="dark"] .application-row:hover,
+:root[data-theme="dark"] .quick-links a:hover,
+:root[data-theme="dark"] .gx-cmd-trigger {
+  background: var(--gx-surface-alt);
+  color: var(--gx-text);
+}
+
+/* Shared Galaxy UI helpers: toast, notifications popover, reusable dialog (PUB-06, DESK-13) */
+.gx-toast-stack {
+  position: fixed;
+  inset-block-end: 1rem;
+  inset-inline-end: 1rem;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-inline-size: min(24rem, calc(100vw - 2rem));
+}
+.gx-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.65rem;
+  padding-inline: 0.9rem;
+  border-radius: var(--gx-radius, 0.6rem);
+  border: 1px solid var(--gx-border, #e2e8f0);
+  background: var(--gx-surface, #ffffff);
+  color: var(--gx-text, #0f172a);
+  box-shadow: 0 10px 25px -10px rgb(15 23 42 / 0.25);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.gx-toast-success { border-inline-start: 4px solid #10b981; }
+.gx-toast-error { border-inline-start: 4px solid #ef4444; }
+.gx-toast-warn { border-inline-start: 4px solid #f59e0b; }
+.gx-toast-info { border-inline-start: 4px solid var(--gx-accent, #4f46e5); }
+.gx-toast-close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.7;
+}
+.gx-toast-close:hover { opacity: 1; }
+
+.gx-notif-wrap {
+  position: relative;
+}
+.gx-notif-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 0.5rem);
+  inset-inline-end: 0;
+  inline-size: 18rem;
+  border-radius: var(--gx-radius, 0.6rem);
+  border: 1px solid var(--gx-border, #e2e8f0);
+  background: var(--gx-surface, #ffffff);
+  box-shadow: 0 14px 30px -12px rgb(15 23 42 / 0.28);
+  padding: 0.75rem;
+  z-index: 60;
+}
+.gx-notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block-end: 0.5rem;
+  border-block-end: 1px solid var(--gx-border, #e2e8f0);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.gx-notif-empty {
+  padding-block: 1rem;
+  text-align: center;
+  color: var(--gx-muted, #64748b);
+  font-size: 0.82rem;
+}
+
+.gx-ui-dialog {
+  inline-size: min(30rem, calc(100vw - 2rem));
+  border-radius: 0.75rem;
+  border: 1px solid var(--gx-border, #e2e8f0);
+  background: var(--gx-surface, #ffffff);
+  color: var(--gx-text, #0f172a);
+  padding: 0;
+  box-shadow: 0 24px 50px -20px rgb(15 23 42 / 0.35);
+}
+.gx-ui-dialog::backdrop {
+  background: rgb(15 23 42 / 0.45);
+}
+.gx-ui-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 0.85rem;
+  padding-inline: 1rem;
+  border-block-end: 1px solid var(--gx-border, #e2e8f0);
+}
+.gx-ui-dialog-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.gx-ui-dialog-body {
+  padding: 1rem;
+  font-size: 0.9rem;
+}
+.gx-ui-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+  border-block-start: 1px solid var(--gx-border, #e2e8f0);
+}
