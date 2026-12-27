@@ -114,11 +114,44 @@ def records_list(request: Request):
         fields.extend(field for field in visible if field["fieldname"] not in {
             item["fieldname"] for item in fields
         })
+        link_labels: dict[str, dict[str, str]] = {}
+        for f in fields:
+            if f.get("fieldtype") != "Link":
+                continue
+            target_dt = f.get("relation_target") or f.get("options")
+            if not target_dt:
+                continue
+            raw_vals = list({
+                str(r.get(f["fieldname"])) for r in records
+                if r.get(f["fieldname"]) is not None and str(r.get(f["fieldname"])) != ""
+            })
+            if not raw_vals:
+                continue
+            try:
+                t_bundle = data.doctype_bundle(target_dt)
+                t_title = t_bundle.doctype_properties.get("title_field")
+                label_col = t_title if (t_title and t_title in t_bundle.field_map) else "name"
+                t_docs = data.documents.list(
+                    data.context, target_dt,
+                    {"limit": min(len(raw_vals) + 20, 500), "sort": "name"},
+                ).items
+                mapping: dict[str, str] = {}
+                for td in t_docs:
+                    lbl = str(td.data.get(label_col) or td.name or td.id)
+                    if td.name:
+                        mapping[str(td.name)] = lbl
+                    if td.id:
+                        mapping[str(td.id)] = lbl
+                if mapping:
+                    link_labels[f["fieldname"]] = mapping
+            except Exception:
+                continue
         return render("desk/records.html", {
             "user": get_session_user(request),
             "doctype": data.bundle_dict(bundle), "fields": fields,
             "identity_field": identity.fieldname if identity else "name",
             "records": records, "capabilities": data.capabilities(bundle),
+            "link_labels": link_labels,
         })
     finally:
         conn.close()

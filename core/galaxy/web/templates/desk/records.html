@@ -72,6 +72,15 @@
               <span class="entity-mark entity-mark-small" aria-hidden="true">{{ (record.get(f.fieldname) or record.name)[:1]|upper }}</span>
               <span><strong>{{ record.get(f.fieldname) or record.name }}</strong><small>{{ record.name if record.get(f.fieldname) and record.get(f.fieldname) != record.name else doctype.name }}</small></span>
             </a>
+            {% elif f.fieldtype == "Link" and record.get(f.fieldname) %}
+            {% set _val = record.get(f.fieldname)|string %}
+            {% set _target = f.relation_target or f.options %}
+            {% set _lbl = (link_labels.get(f.fieldname, {}).get(_val)) if link_labels else None %}
+            {% if _target %}
+            <a class="record-value" href="/records/{{ _target|urlencode }}/{{ _val|urlencode }}" title="{{ _val }}">{{ _lbl or _val }} ↗</a>
+            {% else %}
+            <span class="record-value">{{ _lbl or _val }}</span>
+            {% endif %}
             {% else %}<span class="record-value">{{ record.get(f.fieldname, "") }}</span>{% endif %}
           </td>
           {% endfor %}

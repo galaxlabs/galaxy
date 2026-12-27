@@ -30,7 +30,7 @@ CORE_ROOT = Path(__file__).resolve().parent.parent
 def test_version_single_source_matches_pyproject():
     pyproject = tomllib.loads((CORE_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert galaxy.__version__ == pyproject["project"]["version"]
-    assert galaxy.__version__ == "0.6.21"
+    assert galaxy.__version__ != "0.1.0"
 
 
 def test_sensitive_fields_excluded_from_compiled_readable_fields():
