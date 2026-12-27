@@ -132,6 +132,9 @@ class DeskData:
             "create": self.can(bundle, "create"),
             "write": self.can(bundle, "write"),
             "delete": self.can(bundle, "delete"),
+            "submit": self.can(bundle, "submit"),
+            "cancel": self.can(bundle, "cancel"),
+            "amend": self.can(bundle, "amend"),
         }
 
     def list_records(self, bundle: CompiledMetaBundle, *, limit: int = 200):

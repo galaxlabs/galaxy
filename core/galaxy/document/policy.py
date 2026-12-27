@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, Protocol
 
 from galaxy.document.models import DocumentContext
@@ -120,14 +121,36 @@ class RoleBasedAuthorizationPolicy:
     def _doc_value(document: Any, key: str) -> Any:
         if document is None:
             return None
-        if isinstance(document, dict):
+        if isinstance(document, Mapping):
             return document.get(key)
         val = getattr(document, key, None)
         if val is None:
             data = getattr(document, "data", None)
-            if isinstance(data, dict):
+            if isinstance(data, Mapping):
                 val = data.get(key)
         return val
+
+    def user_permission_sql_constraints(
+        self, context: DocumentContext, bundle: CompiledMetaBundle
+    ) -> list[tuple[str, tuple[str, ...]]]:
+        """Return SQL-pushable ``(fieldname, allowed_values)`` constraints for ``list()``."""
+        if self._trusted(context):
+            return []
+        scoped = self.user_permissions(context.principal, bundle.doctype)
+        if not scoped:
+            return []
+        constraints: list[tuple[str, tuple[str, ...]]] = []
+        if bundle.doctype in scoped:
+            allowed = tuple(sorted(scoped[bundle.doctype]))
+            constraints.append(("name", allowed))
+        for field in bundle.fields:
+            if getattr(field, "fieldtype", None) not in ("Link",):
+                continue
+            target = getattr(field, "relation_target", None) or getattr(field, "options", None)
+            if target and target in scoped:
+                allowed = tuple(sorted(scoped[target]))
+                constraints.append((field.fieldname, allowed))
+        return constraints
 
     def _passes_user_permissions(
         self, principal: str, bundle: CompiledMetaBundle, document: Any

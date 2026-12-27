@@ -160,6 +160,22 @@ class DocumentService:
             if required_owner is not None:
                 clauses.append(sql.SQL("{} = %s").format(sql.Identifier("owner")))
                 params.append(required_owner)
+        if hasattr(self.policy, "user_permission_sql_constraints"):
+            for up_field, allowed_vals in self.policy.user_permission_sql_constraints(context, bundle):
+                if up_field == "name":
+                    if "name" in physical:
+                        clauses.append(sql.SQL("{} = ANY(%s)").format(sql.Identifier("name")))
+                        params.append(list(allowed_vals))
+                else:
+                    if up_field in bundle.field_map:
+                        up_col = self._column(bundle, up_field)
+                        if up_col in physical:
+                            clauses.append(
+                                sql.SQL("({} IS NULL OR {} = ANY(%s))").format(
+                                    sql.Identifier(up_col), sql.Identifier(up_col)
+                                )
+                            )
+                            params.append(list(allowed_vals))
         where = sql.SQL(" WHERE ") + sql.SQL(" AND ").join(clauses) if clauses else sql.SQL("")
         table = self._table(bundle)
         total = self.conn.execute(
@@ -283,6 +299,10 @@ class DocumentService:
         with self.conn.transaction():
             current = self._get(context, bundle, identity, authorize=False, lock=True)
             self._authorize(context, "write", bundle, document=current)
+            if bool(bundle.doctype_properties.get("is_submittable")) and int(current.data.get("docstatus") or 0) == 1:
+                raise DocumentValidationError(
+                    f"Submitted {doctype} record cannot be edited. Cancel or amend it instead."
+                )
             if expected_revision is not None and current.revision != expected_revision:
                 raise DocumentConflictError(
                     f"expected revision {expected_revision}, found {current.revision}"
@@ -362,6 +382,69 @@ class DocumentService:
             result = self._get(context, bundle, current.id or current.name, authorize=False)
             self.audit.record("after_archive", context=context, document=result)
             return result
+
+    def _transition_docstatus(
+        self,
+        context: DocumentContext,
+        doctype: str,
+        identity: Any,
+        action: str,
+    ) -> Document:
+        from galaxy.core.lifecycle_actions import plan_lifecycle_transition
+
+        bundle = self._bundle(context, doctype)
+        self._reject_direct_child(bundle)
+        self._authorize(context, action, bundle)
+        physical = self._physical(bundle)
+        self.audit.record(f"before_{action}", context=context, doctype=doctype, identity=identity)
+        with self.conn.transaction():
+            current = self._get(context, bundle, identity, authorize=False, lock=True)
+            self._authorize(context, action, bundle, document=current)
+            plan = plan_lifecycle_transition(
+                action,
+                current.data,
+                is_submittable=bool(bundle.doctype_properties.get("is_submittable")),
+                allow_amend=bool(bundle.doctype_properties.get("allow_amend", True)),
+            )
+            values = {
+                k: v for k, v in plan.payload.items()
+                if k in physical
+            }
+            if "modified_at" in physical:
+                values["modified_at"] = self.clock()
+            if "modified_by" in physical:
+                values["modified_by"] = context.principal or "system"
+            if "revision" in physical:
+                values["revision"] = current.revision + 1
+            self._update_row(bundle, current.id or current.name, values, current.revision)
+            result = self._get(context, bundle, current.id or current.name, authorize=False)
+            self.audit.record(f"after_{action}", context=context, document=result)
+            return result
+
+    def submit(self, context: DocumentContext, doctype: str, identity: Any) -> Document:
+        """Transition a Draft (docstatus=0) submittable document to Submitted (1)."""
+        return self._transition_docstatus(context, doctype, identity, "submit")
+
+    def cancel(self, context: DocumentContext, doctype: str, identity: Any) -> Document:
+        """Transition a Submitted (docstatus=1) document to Cancelled (2)."""
+        return self._transition_docstatus(context, doctype, identity, "cancel")
+
+    def amend(self, context: DocumentContext, doctype: str, identity: Any) -> dict[str, Any]:
+        """Authorize and produce a Draft clone seed from a Cancelled (docstatus=2) document."""
+        from galaxy.core.lifecycle_actions import plan_lifecycle_transition
+
+        bundle = self._bundle(context, doctype)
+        self._reject_direct_child(bundle)
+        self._authorize(context, "amend", bundle)
+        current = self._get(context, bundle, identity, authorize=False)
+        self._authorize(context, "amend", bundle, document=current)
+        plan = plan_lifecycle_transition(
+            "amend",
+            current.data,
+            is_submittable=bool(bundle.doctype_properties.get("is_submittable")),
+            allow_amend=bool(bundle.doctype_properties.get("allow_amend", True)),
+        )
+        return dict(plan.payload)
 
     def delete(
         self,

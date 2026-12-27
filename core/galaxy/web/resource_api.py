@@ -428,38 +428,35 @@ async def unsupported_action(request: Request):
     if action not in {"submit", "cancel", "amend"}:
         return _error(request, 404, "ACTION_NOT_FOUND", f"Unsupported resource action: {action!r}")
 
-    from galaxy.core.lifecycle_actions import LifecycleTransitionError, plan_lifecycle_transition
+    from galaxy.core.lifecycle_actions import LifecycleTransitionError
 
-    doctype = request.path_params.get("doctype", "")
-    docname = request.path_params.get("docname", "")
+    doctype = _doctype(request)
+    identity = request.path_params.get("id") or request.path_params.get("docname") or ""
+    if not identity or len(identity) > 255 or any(ord(char) < 32 for char in identity):
+        return _error(request, 400, "INVALID_REQUEST", "resource id is invalid")
+    context = _context(request, guarded)
     conn = None
     try:
-        conn, service, context = _runtime(request, guarded)
-        bundle = service.meta_service.get_meta(
-            MetaContext(context.site, context.fingerprint, principal=context.principal),
-            doctype,
-        )
-        doc = service.get(context, doctype, docname)
-        service.policy.authorize(context, action, bundle, document=doc)
-        plan = plan_lifecycle_transition(
-            action,
-            doc.data,
-            is_submittable=bool(bundle.doctype_flags.get("is_submittable")),
-            allow_amend=bool(bundle.doctype_flags.get("allow_amend", True)),
-        )
-        if action == "amend":
-            return _success(request, {"action": "amend", "draft_seed": plan.payload})
-        updated = service.update(
-            context,
-            doctype,
-            docname,
-            plan.payload,
-            expected_revision=doc.revision,
-        )
-        return _success(request, {"action": action, "document": updated.to_dict()})
+        conn, meta, service = _services(request)
+        _known(meta, context, doctype)
+        if action == "submit":
+            updated = service.submit(context, doctype, identity)
+            conn.commit()
+            return _success(request, {"action": "submit", "document": updated.to_dict()})
+        if action == "cancel":
+            updated = service.cancel(context, doctype, identity)
+            conn.commit()
+            return _success(request, {"action": "cancel", "document": updated.to_dict()})
+        draft_seed = service.amend(context, doctype, identity)
+        conn.commit()
+        return _success(request, {"action": "amend", "draft_seed": draft_seed})
     except LifecycleTransitionError as exc:
+        if conn is not None:
+            conn.rollback()
         return _error(request, 422, "LIFECYCLE_VALIDATION_ERROR", str(exc))
     except Exception as exc:
+        if conn is not None:
+            conn.rollback()
         return _exception_response(request, exc)
     finally:
         if conn is not None:

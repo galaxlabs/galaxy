@@ -520,7 +520,7 @@
       if (action === "cancel" && !window.confirm("Cancel this submitted document?")) return;
       try {
         const response = await fetch(
-          `/api/v1/resource/${encode(form.dataset.doctype)}/${encode(form.dataset.docname)}/action/${encode(action)}`,
+          `/api/v1/action/${encode(form.dataset.doctype)}/${encode(form.dataset.docname)}/${encode(action)}`,
           {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-Token": form.dataset.csrfToken}, body: "{}"},
         );
         const result = await response.json();
