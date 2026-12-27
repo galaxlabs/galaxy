@@ -37,7 +37,7 @@
       {% if ds == 1 and capabilities.cancel %}<button class="btn btn-secondary" type="button" data-lifecycle-action="cancel">Cancel</button>{% endif %}
       {% if ds == 2 and doctype.allow_amend and capabilities.create %}<button class="btn btn-secondary" type="button" data-lifecycle-action="amend">Amend</button>{% endif %}
     {% endif %}
-    {% if mode == "view" and capabilities.write %}<a class="btn" href="/records/{{ doctype.name|urlencode }}/{{ record.name|urlencode }}/edit">
+    {% if mode == "view" and capabilities.write and record.get("docstatus", 0)|int == 0 %}<a class="btn" href="/records/{{ doctype.name|urlencode }}/{{ record.name|urlencode }}/edit">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 5 5 5M6 18l1-4L16 5l3 3-9 9-4 1Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>Edit
     </a>{% endif %}
     {% endif %}

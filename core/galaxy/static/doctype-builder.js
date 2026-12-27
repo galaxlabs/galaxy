@@ -371,6 +371,7 @@
 
   // Parity with New DocType quick entry: dynamically show/hide type-dependent properties
   const typeModeHint = builder.querySelector("[data-builder-type-mode]");
+  const formTypeChips = builder.querySelector("[data-form-type-chips]");
   function builderPropWrap(name) {
     return builder.querySelector(`[data-builder-property="${CSS.escape(name)}"]`);
   }
@@ -385,13 +386,29 @@
       control.checked = false;
     }
   }
-  function syncTypeOptions() {
+  function syncTypeOptions(event) {
+    const virtualCb = builderPropControl("is_virtual");
+    const storageSelect = builderPropControl("storage_mode");
+    const singleCb = builderPropControl("is_single");
+
+    // Bidirectional sync between is_virtual checkbox and storage_mode select
+    if (event?.target === virtualCb && storageSelect) {
+      if (virtualCb.checked) storageSelect.value = "virtual";
+      else if (storageSelect.value === "virtual") storageSelect.value = singleCb?.checked ? "single" : "table";
+    } else if (event?.target === storageSelect && virtualCb) {
+      virtualCb.checked = storageSelect.value === "virtual";
+      if (storageSelect.value === "single" && singleCb) singleCb.checked = true;
+    } else if (event?.target === singleCb && storageSelect && !virtualCb?.checked) {
+      if (singleCb.checked) storageSelect.value = "single";
+      else if (storageSelect.value === "single") storageSelect.value = "table";
+    }
+
     const isChild = Boolean(builderPropControl("is_child")?.checked);
-    const isSingle = Boolean(builderPropControl("is_single")?.checked);
+    const isSingle = Boolean(singleCb?.checked);
     const isSubmittable = Boolean(builderPropControl("is_submittable")?.checked);
-    const storageMode = String(builderPropControl("storage_mode")?.value || initial.storage_mode || "table");
+    const storageMode = String(storageSelect?.value || initial.storage_mode || "table");
     const kind = String(builderPropControl("kind")?.value || initial.kind || "master");
-    const isVirtual = storageMode === "virtual" || kind === "virtual";
+    const isVirtual = Boolean(virtualCb?.checked) || storageMode === "virtual" || kind === "virtual";
 
     setPropVisible("is_single", !isChild);
     setPropVisible("is_child", !isSingle);
@@ -400,23 +417,55 @@
     setPropVisible("allow_amend", !isChild && !isSingle && !isVirtual && isSubmittable);
     setPropVisible("allow_import", !isChild && !isSingle && !isVirtual);
     setPropVisible("allow_export", !isChild && !isSingle);
+    setPropVisible("user_cannot_create", !isChild && !isSingle);
+    setPropVisible("allow_copy", !isChild && !isSingle);
+    setPropVisible("allow_rename", !isChild && !isSingle && !isVirtual);
     setPropVisible("quick_entry", !isChild && !isSingle);
     setPropVisible("track_changes", !isVirtual);
     setPropVisible("title_field", !isChild && !isSingle);
 
+    const badges = [];
+    if (isVirtual) badges.push("Virtual DocType (Python provider, no physical table)");
+    else if (isChild) badges.push("Child Table (rows edited inline inside a parent DocType)");
+    else if (isSingle) badges.push("Single DocType (one global settings record)");
+    else badges.push("Standard Master Table");
+    if (isSubmittable && !isChild && !isSingle && !isVirtual) badges.push("Submittable");
+    if (builderPropControl("is_tree")?.checked && !isChild && !isSingle) badges.push("Tree");
     if (typeModeHint) {
-      const badges = [];
-      if (isVirtual) badges.push("Virtual DocType (Python provider, no physical table)");
-      else if (isChild) badges.push("Child Table (rows edited inline inside a parent DocType)");
-      else if (isSingle) badges.push("Single DocType (one global settings record)");
-      else badges.push("Standard Master Table");
-      if (isSubmittable && !isChild && !isSingle && !isVirtual) badges.push("Submittable");
-      if (builderPropControl("is_tree")?.checked && !isChild && !isSingle) badges.push("Tree");
       typeModeHint.textContent = `Mode: ${badges.join(" · ")}`;
     }
+
+    if (formTypeChips) {
+      formTypeChips.replaceChildren();
+      const addChip = (label, cls = "") => {
+        const span = document.createElement("span");
+        span.className = `studio-meta-pill${cls ? ` ${cls}` : ""}`;
+        span.textContent = label;
+        formTypeChips.append(span);
+      };
+      addChip(
+        isVirtual ? "Virtual" : (isChild ? "Child Table" : (isSingle ? "Single" : "Standard Master")),
+        "is-ok",
+      );
+      if (isSubmittable && !isChild && !isSingle && !isVirtual) addChip("Submittable");
+      if (builderPropControl("is_tree")?.checked && !isChild && !isSingle) addChip("Tree");
+      if (builderPropControl("allow_import")?.checked && !isChild && !isSingle && !isVirtual) addChip("Allow Import");
+      if (builderPropControl("allow_export")?.checked && !isChild && !isSingle) addChip("Allow Export");
+      if (builderPropControl("user_cannot_create")?.checked && !isChild && !isSingle) addChip("User Cannot Create", "is-warn");
+      if (builderPropControl("allow_rename")?.checked && !isChild && !isSingle && !isVirtual) addChip("Allow Rename");
+    }
   }
-  ["is_child", "is_single", "is_tree", "is_submittable", "storage_mode", "kind"].forEach((name) => {
+  [
+    "is_child", "is_single", "is_virtual", "is_tree", "is_submittable",
+    "allow_import", "allow_export", "user_cannot_create", "allow_rename",
+    "storage_mode", "kind",
+  ].forEach((name) => {
     builderPropControl(name)?.addEventListener("change", syncTypeOptions);
+  });
+  builder.querySelector("[data-jump-type-settings]")?.addEventListener("click", () => {
+    const tab = document.getElementById("builder-tab-settings");
+    if (tab) activate(tab);
+    document.getElementById("builder-section-type_behavior")?.scrollIntoView({block: "start"});
   });
   syncTypeOptions();
 

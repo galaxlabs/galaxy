@@ -1776,3 +1776,21 @@ body {
   border-end-start-radius: 12px;
   border-end-end-radius: 12px;
 }
+.gx-type-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  margin-block-end: 12px;
+  border: 1px solid var(--gx-border);
+  border-radius: 10px;
+  background: var(--gx-surface-alt);
+}
+.gx-type-summary-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}

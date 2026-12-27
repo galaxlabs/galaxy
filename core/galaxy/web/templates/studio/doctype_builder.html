@@ -75,6 +75,16 @@
         {% for tab in builder_tabs %}<div class="tab-panel studio-panel" role="tabpanel" id="builder-panel-{{ tab.key }}" aria-labelledby="builder-tab-{{ tab.key }}"{% if (is_new_definition and tab.key != 'form') or (not is_new_definition and not loop.first) %} hidden{% endif %}><fieldset{% if authority.mode == 'read_only' %} disabled{% endif %} class="studio-fieldset" aria-describedby="builder-read-only-reason">
           <div class="studio-panel-intro"><span>{{ '%02d'|format(loop.index) }}</span><div><p class="eyebrow">{{ tab.label }} configuration</p><h2>{{ tab.label }}</h2><p>{% if tab.preview %}Inspect the compiler-owned operational form structure generated from this definition.{% elif tab.cards %}Define field order, types, options, conditions, and presentation behavior.{% elif tab.grids %}Configure the {{ tab.grids|join(', ') }} collections owned by this DocType.{% else %}Configure the definition properties grouped under {{ tab.label|lower }}.{% endif %}</p></div></div>
           {% if tab.preview %}
+          <div class="gx-type-summary-bar" data-form-type-summary aria-label="Selected DocType type and behavior">
+            <div class="gx-type-summary-chips" data-form-type-chips>
+              <span class="studio-meta-pill is-ok">{{ "Virtual" if (definition.is_virtual or definition.storage_mode == "virtual") else ("Child Table" if definition.is_child else ("Single" if definition.is_single else "Standard Master")) }}</span>
+              {% if definition.is_submittable %}<span class="studio-meta-pill">Submittable</span>{% endif %}
+              {% if definition.is_tree %}<span class="studio-meta-pill">Tree</span>{% endif %}
+              {% if definition.allow_import %}<span class="studio-meta-pill">Allow Import</span>{% endif %}
+              {% if definition.user_cannot_create %}<span class="studio-meta-pill is-warn">User Cannot Create</span>{% endif %}
+            </div>
+            <button type="button" class="btn btn-secondary vfb-btn-sm" data-jump-type-settings>Type &amp; Options →</button>
+          </div>
           <section class="form-section studio-preview vfb-shell" id="builder-section-form-preview" aria-labelledby="form-preview-title" data-visual-form-builder>
             <div class="vfb-toolbar">
               <div>
@@ -123,4 +133,4 @@
   </div>
 </form>
 {% endblock %}
-{% block scripts %}<script id="galaxy-builder-definition" type="application/json">{{ definition|tojson }}</script><script src="/static/doctype-builder.js?v={{ builder_asset_version }}-240" defer></script><script src="/static/visual-form-builder.js?v={{ builder_asset_version }}-240" defer></script>{% endblock %}
+{% block scripts %}<script id="galaxy-builder-definition" type="application/json">{{ definition|tojson }}</script><script src="/static/doctype-builder.js?v={{ builder_asset_version }}-340" defer></script><script src="/static/visual-form-builder.js?v={{ builder_asset_version }}-340" defer></script>{% endblock %}

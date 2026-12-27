@@ -114,15 +114,16 @@ BUILDER_TABS: list[dict] = [
                 "key": "type_behavior",
                 "label": "DocType Type & Lifecycle",
                 "fields": [
-                    "storage_mode", "is_child", "is_single", "is_tree",
-                    "is_submittable", "allow_amend",
+                    "storage_mode", "is_child", "is_single", "is_virtual",
+                    "is_tree", "is_submittable", "allow_amend",
                 ],
             },
             {
                 "key": "behavior",
                 "label": "Import, Export & Behavior",
                 "fields": [
-                    "allow_import", "allow_export", "quick_entry",
+                    "allow_import", "allow_export", "user_cannot_create",
+                    "allow_copy", "allow_rename", "quick_entry",
                     "track_changes", "audit_mode", "revision_mode",
                 ],
             },

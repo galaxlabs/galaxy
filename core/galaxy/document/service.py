@@ -510,16 +510,30 @@ class DocumentService:
             allow_amend=bool(bundle.doctype_properties.get("allow_amend", True)),
         )
         # Build clean writable clone payload (dropping immutable system columns)
+        _drop_cols = {
+            "id", "created_at", "created_by", "modified_at", "modified_by",
+            "revision", "docstatus", "lifecycle_state", "is_archived",
+        }
+        _child_drop_cols = _drop_cols | {"name", "parent", "parentfield", "parenttype"}
+        physical = self._physical(bundle)
         writable = set(self.policy.writable_fields(context, bundle))
         seed: dict[str, Any] = {}
         for k, v in current.data.items():
-            if k in {"id", "created_at", "created_by", "modified_at", "modified_by", "revision", "docstatus", "lifecycle_state", "is_archived"}:
+            if k in _drop_cols:
                 continue
             if k == "name":
                 seed["name"] = f"{current.name}-1"
                 continue
-            if k in writable or k in bundle.field_map and bundle.field_map[k].is_child_table:
+            if k in bundle.field_map and bundle.field_map[k].is_child_table:
+                seed[k] = [
+                    {ck: cv for ck, cv in dict(row).items() if ck not in _child_drop_cols}
+                    for row in (v or ())
+                ]
+                continue
+            if k in writable:
                 seed[k] = v
+        if "amended_from" in physical or "amended_from" in bundle.field_map:
+            seed["amended_from"] = current.name
         created = self.create(context, doctype, seed)
         self.audit.record("after_amend", context=context, document=created)
         return {

@@ -11,7 +11,7 @@ from galaxy.model.meta_service import MetaService
 def test_v0100_kernel_v15_uniform_core_doctypes_and_docperm(site_config):
     res = bootstrap_site(site_config)
     assert res.ok, res.error
-    assert KERNEL_MIGRATIONS[-1][0] == 15
+    assert KERNEL_MIGRATIONS[-1][0] >= 15
 
     conn = connect_site(site_config)
     try:

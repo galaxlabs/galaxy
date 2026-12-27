@@ -35,11 +35,16 @@ async def global_search(request: Request) -> Response:
                     continue
                 hits = service.search_links(context, bundle.doctype, text=q, limit=per_type_limit)
                 for hit in hits:
+                    rec_name = hit.get("value") or hit.get("name")
+                    if not rec_name:
+                        continue
+                    from urllib.parse import quote
+
                     results.append({
                         "doctype": bundle.doctype,
-                        "name": hit.get("name"),
-                        "label": hit.get("label") or hit.get("name"),
-                        "url": f"/records/{bundle.doctype}/{hit.get('name')}",
+                        "name": rec_name,
+                        "label": hit.get("label") or rec_name,
+                        "url": f"/records/{quote(bundle.doctype, safe='')}/{quote(str(rec_name), safe='')}",
                     })
                     if len(results) >= 50:
                         break

@@ -94,17 +94,21 @@ def _csrf_token(request: Request) -> str:
 def _guard(request: Request, *, mutate: bool = False) -> str | Response:
     user = get_session_user(request)
     bearer_auth = False
+    token_scopes: str | None = None
     if not user:
         auth_header = request.headers.get("authorization") or ""
         if auth_header.startswith("Bearer "):
             raw_token = auth_header[7:].strip()
-            from galaxy.core.api_tokens import verify_api_token
+            from galaxy.core.api_tokens import token_allows_scope, verify_api_token_with_scopes
 
             conn = None
             try:
                 conn = connect_site(request.app.state.cfg)
-                user = verify_api_token(conn, raw_token)
-                bearer_auth = bool(user)
+                info = verify_api_token_with_scopes(conn, raw_token)
+                if info:
+                    user = info["user_name"]
+                    token_scopes = info["scopes"]
+                    bearer_auth = True
             except Exception:
                 user = None
             finally:
@@ -112,6 +116,17 @@ def _guard(request: Request, *, mutate: bool = False) -> str | Response:
                     conn.close()
     if not user:
         return _error(request, 401, "UNAUTHENTICATED", "Authentication is required.")
+    if bearer_auth:
+        from galaxy.core.api_tokens import token_allows_scope
+
+        required_scope = "write" if mutate else "read"
+        if not token_allows_scope(token_scopes, required_scope):
+            return _error(
+                request,
+                403,
+                "INSUFFICIENT_SCOPE",
+                f"API token lacks required '{required_scope}' scope.",
+            )
     rate_error = _rate_limit(request, user, limit=120 if mutate else 300)
     if rate_error is not None:
         return rate_error
@@ -255,8 +270,13 @@ def _list_query(request: Request) -> dict[str, Any]:
             raise APIRequestError("filters must be a JSON object") from exc
         if not isinstance(filters, Mapping) or len(filters) > 20:
             raise APIRequestError("filters must be a JSON object with at most 20 fields")
-        if any(not isinstance(name, str) or isinstance(value, (dict, list)) for name, value in filters.items()):
-            raise APIRequestError("filters only support scalar equality values")
+        _allowed_ops = {"=", "!=", ">", ">=", "<", "<=", "like", "ilike", "in", "not in", "between"}
+        for name, value in filters.items():
+            if not isinstance(name, str) or isinstance(value, dict):
+                raise APIRequestError("filters must map field names to scalar or [op, value] pairs")
+            if isinstance(value, list):
+                if len(value) != 2 or not isinstance(value[0], str) or value[0].strip().lower() not in _allowed_ops:
+                    raise APIRequestError(f"unsupported filter operator for field '{name}'")
     sort = _one_query(request, "sort")
     order = (_one_query(request, "order") or "asc").lower()
     if sort is not None and (not sort or len(sort) > 128):
