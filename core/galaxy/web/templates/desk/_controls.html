@@ -46,6 +46,11 @@
   {% elif field.fieldtype in ("Attach", "Attach Image") %}
     <div class="gx-file-uploader" data-file-uploader style="display:grid;gap:6px;">
       <input class="{{ input_class }}" type="text"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}" value="{{ value or '' }}" placeholder="Stored file URL or upload below">
+      {% if value and (value.startswith('/api/v1/files/') or value.startswith('https://') or value.startswith('http://')) %}
+      <div style="font-size:12px;">
+        <a href="{{ value }}" target="_blank" rel="noopener" style="color:var(--gx-accent,#4f46e5);font-weight:600;text-decoration:none;">Open file ↗</a>
+      </div>
+      {% endif %}
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <input type="file" data-file-input{% if field.fieldtype == "Attach Image" %} accept="image/*"{% endif %} style="font-size:12px;">
         <button type="button" class="btn btn-secondary" data-file-upload-btn style="padding:4px 10px;font-size:12px;">Upload</button>

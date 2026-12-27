@@ -425,8 +425,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 .child-grid { border: 1px solid var(--border); border-radius: 8px; grid-column: 1 / -1; margin: 8px 0 18px; overflow: hidden; }
 .child-grid-head { align-items: center; background: #f8fafc; display: flex; justify-content: space-between; padding: 10px 12px; }
 .child-grid-head h3 { font-size: 14px; margin: 0; }
-.child-grid table input, .child-grid table textarea, .child-grid table select { min-width: 130px; }
-.row-actions { white-space: nowrap; }
+.child-grid table input, .child-grid table textarea, .child-grid table select { min-width: 96px; }
+.row-actions { white-space: nowrap; position: sticky; inset-inline-end: 0; background: #fff; box-shadow: -4px 0 8px -6px rgba(15, 23, 42, 0.14); }
 .row-actions button { margin-inline-end: 8px; }
 .danger { color: var(--danger); }
 .autocomplete { position: relative; }

@@ -181,6 +181,7 @@ def records_list(request: Request):
                     data.list_all_records(bundle, max_rows=5000)
                     if hasattr(data, "list_all_records") else records
                 )
+                view_truncated = len(all_kanban_records) >= 5000
                 kanban_columns = group_records_for_kanban(all_kanban_records, sf["fieldname"], sf.get("options") or [])
 
         report_rows = []
@@ -222,6 +223,7 @@ def records_list(request: Request):
                     data.list_all_records(bundle, max_rows=5000)
                     if hasattr(data, "list_all_records") else records
                 )
+                view_truncated = len(all_cal_records) >= 5000
                 calendar_grid = build_calendar_month(all_cal_records, df, year=cy, month=cm)
 
         return render("desk/records.html", {
