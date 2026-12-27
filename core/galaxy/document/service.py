@@ -122,7 +122,7 @@ class DocumentService:
             values, children = self._prepare(context, bundle, mutable_data, creating=True)
             now = self.clock()
             identifier = str(uuid.uuid4())
-            name = values.pop("name", None) or identifier
+            name = values.pop("name", None) or self._next_series_name(bundle, now) or identifier
             system = {
                 "id": identifier, "name": name, "owner": context.principal or "system",
                 "created_at": now, "created_by": context.principal or "system",
@@ -932,6 +932,48 @@ class DocumentService:
                     ),
                     (stale,),
                 )
+
+    def _next_series_name(self, bundle: CompiledMetaBundle, now: datetime) -> str | None:
+        """Generate sequential business name when DocType defines a series pattern (BUG-055)."""
+        props = getattr(bundle, "doctype_properties", None) or {}
+        pattern = str(props.get("business_name_pattern") or "").strip()
+        if not pattern or "#" not in pattern:
+            return None
+        resolved = (
+            pattern.replace(".YYYY.", f"{now.year:04d}")
+            .replace(".YY.", f"{now.year % 100:02d}")
+            .replace(".MM.", f"{now.month:02d}")
+            .replace("YYYY", f"{now.year:04d}")
+            .replace("MM", f"{now.month:02d}")
+        )
+        prefix_raw = resolved.split("#", 1)[0]
+        if prefix_raw.endswith("."):
+            prefix_raw = prefix_raw[:-1]
+        from galaxy.model.naming import NamingRuleError, format_naming_series
+
+        try:
+            format_naming_series(resolved, 1)
+        except NamingRuleError:
+            return None
+        rows = self.conn.execute(
+            sql.SQL("SELECT {col} FROM {tbl} WHERE {col} LIKE %s").format(
+                col=sql.Identifier("name"),
+                tbl=sql.Identifier(bundle.table_name),
+            ),
+            (f"{prefix_raw}%",),
+        ).fetchall()
+        max_num = 0
+        plen = len(prefix_raw)
+        for row in rows:
+            val = row["name"] if isinstance(row, dict) else row[0]
+            if not isinstance(val, str) or not val.startswith(prefix_raw):
+                continue
+            tail = val[plen:]
+            if tail.isdigit():
+                num = int(tail)
+                if num > max_num:
+                    max_num = num
+        return format_naming_series(resolved, max_num + 1)
 
     def _insert(self, bundle, values) -> None:
         physical = self._physical(bundle)

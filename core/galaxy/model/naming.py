@@ -27,7 +27,7 @@ class NamingRuleError(ValueError):
 
 
 def format_naming_series(pattern: str, next_number: int) -> str:
-    """Format a series pattern like `BOOK-.#####` or `INV-####` into `BOOK-00001`."""
+    """Format a series pattern like `BOOK-.#####`, `ZN-.####`, or `INV-####` into `ZN-0001`."""
     cleaned = (pattern or "").strip()
     if next_number < 1:
         raise NamingRuleError("next_number must be >= 1")
@@ -37,6 +37,9 @@ def format_naming_series(pattern: str, next_number: int) -> str:
             f"Invalid naming series pattern {pattern!r}; expected e.g. 'BOOK-#####'"
         )
     prefix = match.group("prefix")
+    # Frappe convention: strip separator dot immediately before sequence digits (ZN-.#### -> ZN-0001)
+    if prefix.endswith("."):
+        prefix = prefix[:-1]
     width = len(match.group("digits"))
     return f"{prefix}{next_number:0{width}d}"
 

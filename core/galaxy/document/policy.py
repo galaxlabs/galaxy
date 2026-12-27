@@ -247,12 +247,60 @@ class RoleBasedAuthorizationPolicy:
             return context.principal
         return None
 
+    def _allowed_perm_levels(
+        self,
+        context: DocumentContext,
+        action: str,
+        bundle: CompiledMetaBundle,
+    ) -> set[str]:
+        """Return lowercase ``__DocPerm.permission_level`` values granted to user."""
+        col = _ACTION_TO_PERM_COL.get(action.lower())
+        if not col:
+            return set()
+        roles = self.user_roles(context.principal)
+        if not roles:
+            return set()
+        placeholders = ", ".join("%s" for _ in roles)
+        rows = self._conn.execute(
+            f'SELECT permission_level FROM "__DocPerm" '
+            f'WHERE parent_doctype = %s AND role IN ({placeholders}) AND {col} = TRUE',
+            (bundle.doctype, *roles),
+        ).fetchall()
+        levels: set[str] = set()
+        for row in rows:
+            raw = row["permission_level"] if isinstance(row, dict) else row[0]
+            if raw is not None:
+                levels.add(str(raw).strip().lower())
+        return levels
+
+    def _filter_fields_by_perm_level(
+        self,
+        context: DocumentContext,
+        action: str,
+        bundle: CompiledMetaBundle,
+        fieldnames: tuple[str, ...],
+    ) -> tuple[str, ...]:
+        """Exclude fields with restricted ``permission_level`` unless explicitly granted."""
+        allowed = self._allowed_perm_levels(context, action, bundle)
+        base_levels = {"", "0", "read"}
+        result: list[str] = []
+        for name in fieldnames:
+            field = bundle.field_map.get(name)
+            level = str(getattr(field, "permission_level", "") or "").strip().lower() if field else ""
+            if level in base_levels or level in allowed:
+                result.append(name)
+        return tuple(result)
+
     def readable_fields(self, context: DocumentContext, bundle: CompiledMetaBundle) -> tuple[str, ...]:
         if self._trusted(context):
             return bundle.readable_fields
-        return bundle.readable_fields if self.authorize(context, "read", bundle) else ()
+        if not self.authorize(context, "read", bundle):
+            return ()
+        return self._filter_fields_by_perm_level(context, "read", bundle, bundle.readable_fields)
 
     def writable_fields(self, context: DocumentContext, bundle: CompiledMetaBundle) -> tuple[str, ...]:
         if self._trusted(context):
             return bundle.writable_fields
-        return bundle.writable_fields if self.authorize(context, "write", bundle) else ()
+        if not self.authorize(context, "write", bundle):
+            return ()
+        return self._filter_fields_by_perm_level(context, "write", bundle, bundle.writable_fields)
