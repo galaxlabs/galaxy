@@ -161,3 +161,52 @@ def aggregate_report(
                 metric = str((sum(nums, Decimal("0")) / Decimal(len(nums))).quantize(Decimal("0.01")))
         rows.append({"group": key, "count": len(items), "value": metric})
     return rows
+
+
+def build_calendar_month(
+    records: list[dict[str, Any]],
+    date_field: str,
+    *,
+    year: int,
+    month: int,
+) -> dict[str, Any]:
+    """Group records into a 7-column month grid for Calendar View."""
+    import calendar as _cal
+
+    y = max(1970, min(int(year), 2100))
+    m = max(1, min(int(month), 12))
+    by_day: dict[str, list[dict[str, Any]]] = {}
+    for rec in records:
+        raw = rec.get(date_field)
+        if not raw:
+            continue
+        day_key = str(raw)[:10]
+        by_day.setdefault(day_key, []).append(rec)
+
+    cal = _cal.Calendar(firstweekday=0)
+    weeks: list[list[dict[str, Any]]] = []
+    for week in cal.monthdatescalendar(y, m):
+        cells = []
+        for d in week:
+            key = d.isoformat()
+            cells.append({
+                "date": key,
+                "day": d.day,
+                "in_month": d.month == m,
+                "events": by_day.get(key, []),
+            })
+        weeks.append(cells)
+
+    prev_y, prev_m = (y - 1, 12) if m == 1 else (y, m - 1)
+    next_y, next_m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return {
+        "year": y,
+        "month": m,
+        "month_name": _cal.month_name[m],
+        "prev_year": prev_y,
+        "prev_month": prev_m,
+        "next_year": next_y,
+        "next_month": next_m,
+        "weeks": weeks,
+        "date_field": date_field,
+    }

@@ -91,7 +91,31 @@
   {% endif %}
 </dialog>
 
-{% if active_view == 'kanban' %}
+{% if active_view == 'calendar' and calendar_grid %}
+<section class="panel" style="padding:14px;" data-calendar-view>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+    <a class="btn btn-secondary" href="/records/{{ doctype.name|urlencode }}?view=calendar&year={{ calendar_grid.prev_year }}&month={{ calendar_grid.prev_month }}&date_field={{ calendar_grid.date_field|urlencode }}">← Prev</a>
+    <strong style="font-size:15px;">{{ calendar_grid.month_name }} {{ calendar_grid.year }} <small style="color:var(--gx-muted);font-weight:500;">({{ calendar_grid.date_field }})</small></strong>
+    <a class="btn btn-secondary" href="/records/{{ doctype.name|urlencode }}?view=calendar&year={{ calendar_grid.next_year }}&month={{ calendar_grid.next_month }}&date_field={{ calendar_grid.date_field|urlencode }}">Next →</a>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;">
+    {% for dname in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}
+    <div style="font-size:11px;font-weight:700;text-align:center;color:var(--gx-muted);padding:4px;">{{ dname }}</div>
+    {% endfor %}
+    {% for week in calendar_grid.weeks %}{% for cell in week %}
+    <div style="min-height:76px;border:1px solid var(--gx-border);border-radius:7px;padding:5px;background:{{ '#fff' if cell.in_month else 'var(--gx-surface-alt)' }};opacity:{{ '1' if cell.in_month else '0.55' }};">
+      <div style="font-size:11px;font-weight:700;margin-bottom:3px;">{{ cell.day }}</div>
+      <div style="display:grid;gap:2px;">
+        {% for ev in cell.events[:3] %}
+        <a href="/records/{{ doctype.name|urlencode }}/{{ ev.name|urlencode }}" style="display:block;font-size:11px;padding:1px 5px;border-radius:4px;background:var(--gx-active-bg);color:var(--gx-active-ink);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ ev.get(identity_field) or ev.name }}</a>
+        {% endfor %}
+        {% if cell.events|length > 3 %}<small style="font-size:10px;color:var(--gx-muted);">+{{ cell.events|length - 3 }} more</small>{% endif %}
+      </div>
+    </div>
+    {% endfor %}{% endfor %}
+  </div>
+</section>
+{% elif active_view == 'kanban' %}
 <section class="panel" style="padding:14px;">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
     <strong style="font-size:13px;">Kanban grouped by <code>{{ kanban_field }}</code></strong>

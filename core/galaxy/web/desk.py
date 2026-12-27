@@ -147,7 +147,7 @@ def records_list(request: Request):
             except Exception:
                 continue
         from galaxy.core.pagination import compute_pagination
-        from galaxy.core.views import aggregate_report, group_records_for_kanban, resolve_doctype_views
+        from galaxy.core.views import aggregate_report, build_calendar_month, group_records_for_kanban, resolve_doctype_views
 
         req_page = int(request.query_params.get("page") or 1)
         req_limit = int(request.query_params.get("limit") or 50)
@@ -188,6 +188,24 @@ def records_list(request: Request):
                 agg=report_agg,
             )
 
+        calendar_grid = None
+        if active_view == "calendar":
+            from datetime import date as _date
+
+            today = _date.today()
+            c_view = next((v for v in views if v["key"] == "calendar"), None)
+            date_fields = (c_view or {}).get("options", {}).get("date_fields") or []
+            req_df = request.query_params.get("date_field")
+            df = req_df if any(d["fieldname"] == req_df for d in date_fields) else (date_fields[0]["fieldname"] if date_fields else None)
+            if df:
+                cy = int(request.query_params.get("year") or today.year)
+                cm = int(request.query_params.get("month") or today.month)
+                all_cal_records = (
+                    data.list_all_records(bundle, max_rows=5000)
+                    if hasattr(data, "list_all_records") else records
+                )
+                calendar_grid = build_calendar_month(all_cal_records, df, year=cy, month=cm)
+
         return render("desk/records.html", {
             "user": get_session_user(request),
             "doctype": data.bundle_dict(bundle), "fields": fields,
@@ -204,6 +222,7 @@ def records_list(request: Request):
             "report_agg": report_agg,
             "report_value_field": report_value_field,
             "pagination": pagination,
+            "calendar_grid": calendar_grid,
         })
     finally:
         conn.close()
