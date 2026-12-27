@@ -143,33 +143,35 @@
 {% elif active_view == 'report' %}
 <section class="panel list-panel" id="gx-report-panel" style="padding:14px;" data-list-view>
   {% set r_view = (views|selectattr('key','equalto','report')|first) %}
-  <form method="get" action="/records/{{ doctype.name|urlencode }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px;">
+  <form method="get" action="/records/{{ doctype.name|urlencode }}" class="gx-report-toolbar">
     <input type="hidden" name="view" value="report">
-    <label style="display:grid;gap:4px;font-size:12px;font-weight:600;">Group By
-      <select name="group_by" style="height:32px;border:1px solid var(--gx-border,#d1d5db);border-radius:7px;padding-inline:8px;">
+    <label class="gx-report-field"><span>Group By</span>
+      <select name="group_by" class="gx-report-select">
         <option value="">All Records</option>
         {% for gf in (r_view.options.groupable_fields if r_view else []) %}
         <option value="{{ gf.fieldname }}"{% if gf.fieldname == report_group_by %} selected{% endif %}>{{ gf.label }}</option>
         {% endfor %}
       </select>
     </label>
-    <label style="display:grid;gap:4px;font-size:12px;font-weight:600;">Aggregate
-      <select name="agg" style="height:32px;border:1px solid var(--gx-border,#d1d5db);border-radius:7px;padding-inline:8px;">
+    <label class="gx-report-field"><span>Aggregate</span>
+      <select name="agg" class="gx-report-select">
         {% for a in ['count', 'sum', 'avg'] %}
         <option value="{{ a }}"{% if a == report_agg %} selected{% endif %}>{{ a|upper }}</option>
         {% endfor %}
       </select>
     </label>
-    <label style="display:grid;gap:4px;font-size:12px;font-weight:600;">Value Field
-      <select name="value_field" style="height:32px;border:1px solid var(--gx-border,#d1d5db);border-radius:7px;padding-inline:8px;">
+    <label class="gx-report-field"><span>Value Field</span>
+      <select name="value_field" class="gx-report-select">
         <option value="">(Count rows)</option>
         {% for nf in (r_view.options.numeric_fields if r_view else []) %}
         <option value="{{ nf.fieldname }}"{% if nf.fieldname == report_value_field %} selected{% endif %}>{{ nf.label }}</option>
         {% endfor %}
       </select>
     </label>
-    <button type="submit" class="btn btn-secondary">Apply</button>
-    <button type="button" class="gx-toolbar-btn" data-reset-cols title="Reset column widths and order">Reset columns</button>
+    <div class="gx-report-actions">
+      <button type="submit" class="btn btn-secondary">Apply</button>
+      <button type="button" class="gx-toolbar-btn" data-reset-cols title="Reset column widths and order">Reset columns</button>
+    </div>
   </form>
   {% if report_rows %}
   <div class="table-wrap" style="margin-bottom:16px;">

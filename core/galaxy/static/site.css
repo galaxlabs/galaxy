@@ -1971,3 +1971,40 @@ th.is-col-drop-target {
 .gx-col-resizer:active {
   background: color-mix(in srgb, var(--gx-accent, #4f46e5) 35%, transparent);
 }
+
+/* Report view filter toolbar — prevent select text clipping and align controls cleanly */
+.gx-report-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  margin-block-end: 1rem;
+}
+.gx-report-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-inline-size: 9.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--gx-muted, #475569);
+}
+.gx-report-select {
+  box-sizing: border-box;
+  min-block-size: 2.35rem;
+  padding-block: 0.35rem;
+  padding-inline: 0.65rem;
+  border: 1px solid var(--gx-border, #cbd5e1);
+  border-radius: 0.5rem;
+  background: var(--gx-surface, #ffffff);
+  color: var(--gx-text, #0f172a);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.gx-report-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.35rem;
+}
