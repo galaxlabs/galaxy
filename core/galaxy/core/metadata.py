@@ -251,6 +251,24 @@ DOCFIELD_FIELDS = _fields([
     _app_field("columns", "Columns", "Int"),
     _app_field("presentation_options", "Presentation Options", "JSON"),
     _app_field("is_system", "Is System", "Check", default=0),
+    # Frappe 16 properties synced with kernel migrations v12 & v14
+    _app_field("fetch_from", "Fetch From", "Data"),
+    _app_field("fetch_if_empty", "Fetch If Empty", "Check", default=0),
+    _app_field("mandatory_depends_on", "Mandatory Depends On", "Data"),
+    _app_field("read_only_depends_on", "Read Only Depends On", "Data"),
+    _app_field("ignore_user_permissions", "Ignore User Permissions", "Check", default=0),
+    _app_field("allow_on_submit", "Allow On Submit", "Check", default=0),
+    _app_field("translatable", "Translatable", "Check", default=0),
+    _app_field("set_only_once", "Set Only Once", "Check", default=0),
+    _app_field("no_copy", "No Copy", "Check", default=0),
+    _app_field("print_hide", "Print Hide", "Check", default=0),
+    _app_field("report_hide", "Report Hide", "Check", default=0),
+    _app_field("in_standard_filter", "In Standard Filter", "Check", default=0),
+    _app_field("in_global_search", "In Global Search", "Check", default=0),
+    _app_field("bold", "Bold", "Check", default=0),
+    _app_field("allow_in_quick_entry", "Allow In Quick Entry", "Check", default=0),
+    _app_field("allow_bulk_edit", "Allow Bulk Edit", "Check", default=0),
+    _app_field("link_filters", "Link Filters", "Text"),
 ])
 
 # ---------------------------------------------------------------------------

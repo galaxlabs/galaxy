@@ -16,7 +16,9 @@ from galaxy.document import (
     DocumentStorageError,
     DocumentValidationError,
 )
+from galaxy.document.audit import PersistentAuditHook
 from galaxy.document.models import thaw
+from galaxy.document.policy import RoleBasedAuthorizationPolicy
 from galaxy.model.compiler import CompiledMetaBundle
 from galaxy.model.meta_service import MetaContext, MetaService
 
@@ -58,7 +60,12 @@ class DeskData:
             conn, identity, default_context=meta_context
         )
         self.documents = DocumentService(
-            conn, identity, self.meta, context=self.context
+            conn,
+            identity,
+            self.meta,
+            policy=RoleBasedAuthorizationPolicy(conn),
+            audit=PersistentAuditHook(conn, site_key=identity.site_key),
+            context=self.context,
         )
         self._availability: dict[str, bool] = {}
 

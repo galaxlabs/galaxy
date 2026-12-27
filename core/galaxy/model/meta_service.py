@@ -326,6 +326,23 @@ class MetaService:
             "columns": "columns",
             "presentation_options": "presentation_options",
             "is_system": "is_system",
+            "fetch_from": "fetch_from",
+            "fetch_if_empty": "fetch_if_empty",
+            "mandatory_depends_on": "mandatory_depends_on",
+            "read_only_depends_on": "read_only_depends_on",
+            "ignore_user_permissions": "ignore_user_permissions",
+            "allow_on_submit": "allow_on_submit",
+            "translatable": "translatable",
+            "set_only_once": "set_only_once",
+            "no_copy": "no_copy",
+            "print_hide": "print_hide",
+            "report_hide": "report_hide",
+            "in_standard_filter": "in_standard_filter",
+            "in_global_search": "in_global_search",
+            "bold": "bold",
+            "allow_in_quick_entry": "allow_in_quick_entry",
+            "allow_bulk_edit": "allow_bulk_edit",
+            "link_filters": "link_filters",
         }
         return {key: row[column] for key, column in mapping.items() if column in row}
 

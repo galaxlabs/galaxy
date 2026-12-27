@@ -129,13 +129,13 @@ class RoleBasedAuthorizationPolicy:
     ) -> bool:
         if document is None:
             return True
-        scoped = self.user_permissions(principal, bundle.name)
+        scoped = self.user_permissions(principal, bundle.doctype)
         if not scoped:
             return True
 
         # 1. Direct restriction on the DocType itself (e.g. allow=Company on Company)
-        if bundle.name in scoped:
-            allowed = scoped[bundle.name]
+        if bundle.doctype in scoped:
+            allowed = scoped[bundle.doctype]
             doc_name = self._doc_value(document, "name") or self._doc_value(document, "id")
             if doc_name is None or str(doc_name) not in allowed:
                 return False
@@ -171,7 +171,7 @@ class RoleBasedAuthorizationPolicy:
             f'SELECT {col} AS allowed, if_owner '
             f'FROM "__DocPerm" '
             f'WHERE parent_doctype = %s AND role IN ({placeholders}) AND {col} = TRUE',
-            (bundle.name, *roles),
+            (bundle.doctype, *roles),
         ).fetchall()
         if not rows:
             return False

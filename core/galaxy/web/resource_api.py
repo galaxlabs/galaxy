@@ -25,6 +25,8 @@ from galaxy.document import (
     DocumentStorageError,
     DocumentValidationError,
 )
+from galaxy.document.audit import PersistentAuditHook
+from galaxy.document.policy import RoleBasedAuthorizationPolicy
 from galaxy.model.lifecycle import LifecycleHookError
 from galaxy.model.meta_service import MetaContext, MetaService
 from galaxy.web.context import get_session_user
@@ -253,7 +255,14 @@ def _services(request: Request):
     conn = connect_site(request.app.state.cfg)
     identity = request.app.state.cfg.identity
     meta = MetaService(conn, identity)
-    return conn, meta, DocumentService(conn, identity, meta)
+    service = DocumentService(
+        conn,
+        identity,
+        meta,
+        policy=RoleBasedAuthorizationPolicy(conn),
+        audit=PersistentAuditHook(conn, site_key=identity.site_key),
+    )
+    return conn, meta, service
 
 
 def _known(meta: MetaService, context: DocumentContext, doctype: str):

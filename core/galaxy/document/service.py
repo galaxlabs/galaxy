@@ -113,7 +113,9 @@ class DocumentService:
         bundle = self._bundle(context, doctype)
         self._reject_direct_child(bundle)
         self._authorize(context, "read", bundle)
-        return self._get(context, bundle, identity, authorize=False)
+        doc = self._get(context, bundle, identity, authorize=False)
+        self._authorize(context, "read", bundle, document=doc)
+        return doc
 
     def list(
         self,
@@ -254,6 +256,7 @@ class DocumentService:
         self.audit.record("before_update", context=context, doctype=doctype, identity=identity, patch=patch)
         with self.conn.transaction():
             current = self._get(context, bundle, identity, authorize=False, lock=True)
+            self._authorize(context, "write", bundle, document=current)
             if expected_revision is not None and current.revision != expected_revision:
                 raise DocumentConflictError(
                     f"expected revision {expected_revision}, found {current.revision}"
@@ -323,6 +326,7 @@ class DocumentService:
         self.audit.record("before_archive", context=context, doctype=doctype, identity=identity)
         with self.conn.transaction():
             current = self._get(context, bundle, identity, authorize=False, lock=True)
+            self._authorize(context, "archive", bundle, document=current)
             values = dict(patch)
             values["modified_at"] = self.clock()
             values["modified_by"] = context.principal or "system"
@@ -351,6 +355,7 @@ class DocumentService:
         self.audit.record("before_delete", context=context, doctype=doctype, identity=identity)
         with self.conn.transaction():
             current = self._get(context, bundle, identity, authorize=False, lock=True)
+            self._authorize(context, "delete", bundle, document=current)
             for field in bundle.fields:
                 if not field.is_child_table:
                     continue
