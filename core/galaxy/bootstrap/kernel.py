@@ -1133,6 +1133,30 @@ KERNEL_MIGRATIONS: list[tuple[int, str, str]] = [
             ON "__Error Log" (request_id, created_at);
         """,
     ),
+    (
+        18,
+        "email_queue_table",
+        """
+        CREATE TABLE IF NOT EXISTS "__Email Queue" (
+            id UUID PRIMARY KEY,
+            name TEXT UNIQUE,
+            recipient VARCHAR(255) NOT NULL,
+            sender VARCHAR(255),
+            subject TEXT NOT NULL,
+            body TEXT NOT NULL,
+            reference_doctype VARCHAR(140),
+            reference_name TEXT,
+            status VARCHAR(32) NOT NULL DEFAULT 'queued',
+            attempts INT NOT NULL DEFAULT 0,
+            max_attempts INT NOT NULL DEFAULT 3,
+            last_error TEXT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            sent_at TIMESTAMPTZ
+        );
+        CREATE INDEX IF NOT EXISTS "idx_email_queue_status"
+            ON "__Email Queue" (status, created_at);
+        """,
+    ),
 ]
 
 

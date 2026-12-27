@@ -15,7 +15,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from galaxy.config import SecretKeyError, SiteConfig
-from galaxy.web import auth, codegen, comments, console, data_transfer, desk, discovery, files, method_api, resource_api, setup, studio
+from galaxy.web import auth, codegen, comments, console, data_transfer, desk, discovery, files, method_api, resource_api, search, setup, studio
 from galaxy.web.context import SiteHostMiddleware, site_context
 
 _DEFAULT_DEV_SECRET = "dev-secret"
@@ -77,6 +77,7 @@ def create_app(cfg: SiteConfig, *, secret_key: str = _DEFAULT_DEV_SECRET) -> Sta
         Route("/api/v1/resource/{doctype}/{id}", resource_api.resource_item,
               methods=["GET", "PATCH", "DELETE"]),
         Route("/api/v1/search/link", resource_api.link_search, methods=["GET"]),
+        Route("/api/v1/search", search.global_search, methods=["GET"]),
         Route("/api/v1/action/{doctype}/{id}/{action}",
               resource_api.unsupported_action, methods=["POST"]),
         Route("/api/v1/method/{method_path:path}",
