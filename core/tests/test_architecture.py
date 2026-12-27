@@ -29,6 +29,7 @@ def test_core_modules_never_import_web_or_starlette():
         GALAXY_ROOT / "core" / "printing.py",
         GALAXY_ROOT / "core" / "query_report.py",
         GALAXY_ROOT / "core" / "feature_flags.py",
+        GALAXY_ROOT / "core" / "views.py",
         GALAXY_ROOT / "core" / "worker.py",
         GALAXY_ROOT / "codegen" / "generators.py",
         GALAXY_ROOT / "codegen" / "scaffold.py",

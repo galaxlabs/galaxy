@@ -11,6 +11,8 @@
     <div><p class="eyebrow">{{ doctype.module }} · {{ doctype.kind }}</p><h1>{{ doctype.label }}</h1><p>{{ doctype.name }} records available to your account.</p></div>
   </div>
   <div class="list-head-actions">
+    <a class="btn btn-secondary" href="/api/v1/export/{{ doctype.name|urlencode }}?fmt=csv">Export CSV</a>
+    <a class="btn btn-secondary" href="/api/v1/export/{{ doctype.name|urlencode }}?fmt=json">Export JSON</a>
     <a class="btn btn-secondary" href="{{ '/studio/doctypes/new' if doctype.name == 'DocType' else '/studio/doctypes/' ~ (doctype.name|urlencode) }}">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M18 13v6H5V6h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Open Builder
@@ -21,6 +23,83 @@
     </a>{% endif %}
   </div>
 </header>
+{% if views %}
+<nav class="studio-tabs" aria-label="View switcher" style="margin-bottom: 12px;">
+  {% for v in views %}{% if v.available %}
+  <a role="tab" aria-selected="{{ 'true' if v.key == active_view else 'false' }}" href="/records/{{ doctype.name|urlencode }}?view={{ v.key }}" style="text-decoration:none;border-bottom:2px solid {{ '#18181b' if v.key == active_view else 'transparent' }};padding:7px 12px;font-size:13px;font-weight:{{ '600' if v.key == active_view else '500' }};color:{{ '#171717' if v.key == active_view else '#6b7280' }};">
+    {{ v.label }}
+  </a>
+  {% endif %}{% endfor %}
+</nav>
+{% endif %}
+
+{% if active_view == 'kanban' %}
+<section class="panel" style="padding:14px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+    <strong style="font-size:13px;">Kanban grouped by <code>{{ kanban_field }}</code></strong>
+    <span style="font-size:12px;color:#6b7280;">{{ records|length }} records</span>
+  </div>
+  <div style="display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:12px;overflow-x:auto;padding-bottom:6px;">
+    {% for col in kanban_columns %}
+    <div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:9px;padding:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;font-weight:700;">
+        <span>{{ col.label }}</span>
+        <span style="background:#e5e7eb;border-radius:999px;padding:1px 7px;font-size:11px;">{{ col.count }}</span>
+      </div>
+      <div style="display:grid;gap:8px;">
+        {% for rec in col.items %}
+        <a href="/records/{{ doctype.name|urlencode }}/{{ rec.name|urlencode }}" style="display:block;background:#fff;border:1px solid #e5e7eb;border-radius:7px;padding:8px 10px;text-decoration:none;color:#111827;font-size:12.5px;">
+          <strong>{{ rec.get(identity_field) or rec.name }}</strong>
+          <div style="font-size:11px;color:#6b7280;margin-top:2px;">{{ rec.name }}</div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% elif active_view == 'report' %}
+<section class="panel" style="padding:14px;">
+  {% set r_view = (views|selectattr('key','equalto','report')|first) %}
+  <form method="get" action="/records/{{ doctype.name|urlencode }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px;">
+    <input type="hidden" name="view" value="report">
+    <label style="display:grid;gap:4px;font-size:12px;font-weight:600;">Group By
+      <select name="group_by" style="height:32px;border:1px solid #d1d5db;border-radius:7px;padding:0 8px;">
+        <option value="">All Records</option>
+        {% for gf in (r_view.options.groupable_fields if r_view else []) %}
+        <option value="{{ gf.fieldname }}"{% if gf.fieldname == report_group_by %} selected{% endif %}>{{ gf.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label style="display:grid;gap:4px;font-size:12px;font-weight:600;">Aggregate
+      <select name="agg" style="height:32px;border:1px solid #d1d5db;border-radius:7px;padding:0 8px;">
+        {% for a in ['count', 'sum', 'avg'] %}
+        <option value="{{ a }}"{% if a == report_agg %} selected{% endif %}>{{ a|upper }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label style="display:grid;gap:4px;font-size:12px;font-weight:600;">Value Field
+      <select name="value_field" style="height:32px;border:1px solid #d1d5db;border-radius:7px;padding:0 8px;">
+        <option value="">(Count rows)</option>
+        {% for nf in (r_view.options.numeric_fields if r_view else []) %}
+        <option value="{{ nf.fieldname }}"{% if nf.fieldname == report_value_field %} selected{% endif %}>{{ nf.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn btn-secondary">Apply</button>
+  </form>
+  <table class="data-table">
+    <thead><tr><th>Group</th><th>Records</th><th>{{ report_agg|upper }}{% if report_value_field %} ({{ report_value_field }}){% endif %}</th></tr></thead>
+    <tbody>
+      {% for rr in report_rows %}
+      <tr><td><strong>{{ rr.group }}</strong></td><td>{{ rr.count }}</td><td>{{ rr.value }}</td></tr>
+      {% else %}
+      <tr><td colspan="3">No data to aggregate.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
 <section class="panel list-panel" aria-labelledby="record-list-title" data-list-view>
   <div class="list-toolbar">
     <div class="list-search">
@@ -105,5 +184,6 @@
     <button type="button" class="gx-toolbar-btn" data-load-more hidden>Load More</button>
   </div>
 </section>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script src="/static/list-view.js?v=20261227d" defer></script>{% endblock %}

@@ -146,12 +146,51 @@ def records_list(request: Request):
                     link_labels[f["fieldname"]] = mapping
             except Exception:
                 continue
+        from galaxy.core.views import aggregate_report, group_records_for_kanban, resolve_doctype_views
+
+        views = [v.to_dict() for v in resolve_doctype_views(bundle)]
+        available_keys = {v["key"] for v in views if v["available"]}
+        active_view = (request.query_params.get("view") or "list").lower()
+        if active_view not in available_keys:
+            active_view = "list"
+
+        kanban_columns = []
+        kanban_field = None
+        if active_view == "kanban":
+            k_view = next((v for v in views if v["key"] == "kanban"), None)
+            status_fields = (k_view or {}).get("options", {}).get("status_fields") or []
+            requested_kf = request.query_params.get("group_by")
+            sf = next((s for s in status_fields if s["fieldname"] == requested_kf), status_fields[0] if status_fields else None)
+            if sf:
+                kanban_field = sf["fieldname"]
+                kanban_columns = group_records_for_kanban(records, sf["fieldname"], sf.get("options") or [])
+
+        report_rows = []
+        report_group_by = request.query_params.get("group_by") or ""
+        report_agg = (request.query_params.get("agg") or "count").lower()
+        report_value_field = request.query_params.get("value_field") or ""
+        if active_view == "report":
+            report_rows = aggregate_report(
+                records,
+                group_by=report_group_by or None,
+                value_field=report_value_field or None,
+                agg=report_agg,
+            )
+
         return render("desk/records.html", {
             "user": get_session_user(request),
             "doctype": data.bundle_dict(bundle), "fields": fields,
             "identity_field": identity.fieldname if identity else "name",
             "records": records, "capabilities": data.capabilities(bundle),
             "link_labels": link_labels,
+            "views": views,
+            "active_view": active_view,
+            "kanban_field": kanban_field,
+            "kanban_columns": kanban_columns,
+            "report_rows": report_rows,
+            "report_group_by": report_group_by,
+            "report_agg": report_agg,
+            "report_value_field": report_value_field,
         })
     finally:
         conn.close()
