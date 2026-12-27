@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Code Export Studio — Galaxy{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/">Home</a><span aria-hidden="true">/</span>
+  <a href="/studio/apps">Studio</a><span aria-hidden="true">/</span>
+  <span aria-current="page">Code Export</span>
+</nav>
+
+<header class="list-page-head">
+  <div class="list-title-group">
+    <span class="list-title-mark" aria-hidden="true">&lt;/&gt;</span>
+    <div>
+      <p class="eyebrow">Zero Lock-in Codegen Studio</p>
+      <h1>Export Standalone Code</h1>
+      <p>Generate clean SQL DDL, JSON Schema, FastAPI, Django, or TypeScript + Zod directly from any DocType.</p>
+    </div>
+  </div>
+  {% if selected_doctype and filename %}
+  <div class="list-head-actions">
+    <a class="btn" href="/api/v1/codegen/{{ selected_doctype|urlencode }}?target={{ target }}&amp;dialect={{ dialect }}&amp;download=1">
+      Download {{ filename }}
+    </a>
+  </div>
+  {% endif %}
+</header>
+
+<section class="panel" style="padding: 16px;">
+  <form method="get" action="/studio/codegen" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 16px;">
+    <label style="display: grid; gap: 4px; font-size: 13px; font-weight: 600;">
+      <span>DocType</span>
+      <select name="doctype" style="padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 8px; min-width: 220px;">
+        {% for dt in doctypes %}
+        <option value="{{ dt }}"{% if dt == selected_doctype %} selected{% endif %}>{{ dt }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label style="display: grid; gap: 4px; font-size: 13px; font-weight: 600;">
+      <span>Target</span>
+      <select name="target" style="padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 8px;">
+        {% for t in targets %}
+        <option value="{{ t }}"{% if t == target %} selected{% endif %}>{{ t|upper }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% if target == "sql" %}
+    <label style="display: grid; gap: 4px; font-size: 13px; font-weight: 600;">
+      <span>SQL Dialect</span>
+      <select name="dialect" style="padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 8px;">
+        {% for d in ["postgres", "mysql", "sqlite"] %}
+        <option value="{{ d }}"{% if d == dialect %} selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <button type="submit" class="btn btn-secondary">Generate</button>
+  </form>
+
+  <div style="background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 14px 16px; overflow-x: auto;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 12px; color: #94a3b8;">
+      <span>{{ filename or "preview" }}</span>
+      <span>Standalone · Zero Galaxy runtime dependency</span>
+    </div>
+    <pre style="margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.55;"><code>{{ code }}</code></pre>
+  </div>
+</section>
+{% endblock %}
