@@ -412,6 +412,20 @@ class MetadataAuthoringService:
             raise MetadataAuthoringError(
                 "Source-owned or core DocTypes cannot be deleted from Studio"
             )
+        # Block deleting a child/linked DocType still referenced by another DocType
+        refs = self.conn.execute(
+            'SELECT DISTINCT dt.name FROM "__DocField" df '
+            'JOIN "__DocType" dt ON dt.id = df.parent_id '
+            'WHERE (df.child_doctype = %s OR df.relation_target = %s OR '
+            '       (df.fieldtype IN (\'Table\', \'Table MultiSelect\', \'Link\') AND df.options = %s)) '
+            'AND dt.name <> %s ORDER BY dt.name',
+            (doctype, doctype, doctype, doctype),
+        ).fetchall()
+        if refs:
+            parents = ", ".join(r["name"] for r in refs)
+            raise MetadataAuthoringError(
+                f"Cannot delete {doctype!r} because it is still referenced by: {parents}"
+            )
 
         table_name = dt_row["table_name"]
         dt_id = dt_row["id"]

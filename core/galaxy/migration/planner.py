@@ -135,15 +135,17 @@ def diff_schema(
             columns = (column.name,)
             desired_indexes.add((columns, unique))
             if not _matching_index(actual_indexes, columns, unique):
+                is_new_table_index = not table_exists
+                risk = "A" if (is_new_table_index or not unique) else "B"
                 operations.append(
                     MigrationOperation(
                         "create_index",
                         desired.table,
-                        "B" if unique else "A",
+                        risk,
                         name=_index_name(desired.table, column.name, unique),
                         columns=columns,
                         unique=unique,
-                        warning="unique index creation requires duplicate-value review" if unique else None,
+                        warning="unique index creation requires duplicate-value review" if risk == "B" else None,
                     )
                 )
     for index in actual_indexes:

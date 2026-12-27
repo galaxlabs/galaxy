@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import mimetypes
 import re
 import secrets
@@ -105,6 +106,9 @@ async def upload_file(request: Request) -> Response:
             status_code=400,
         )
     target_path.write_bytes(data)
+    meta_path = (target_dir / f"{stored_name}.meta.json").resolve()
+    if target_dir in meta_path.parents:
+        meta_path.write_text(json.dumps({"uploaded_by": user, "visibility": visibility}), encoding="utf-8")
 
     return JSONResponse(
         {
@@ -136,13 +140,31 @@ async def download_file(request: Request) -> Response:
             {"success": False, "error": {"code": "UNAUTHENTICATED", "message": "Login required."}},
             status_code=401,
         )
-    if not filename or "/" in filename or "\\" in filename or ".." in filename:
+    if not filename or "/" in filename or "\\" in filename or ".." in filename or filename.endswith(".meta.json"):
         return JSONResponse({"success": False, "error": {"code": "INVALID_PATH"}}, status_code=400)
 
     target_dir = _site_files_root(request, visibility)
     target_path = (target_dir / filename).resolve()
     if target_dir not in target_path.parents or not target_path.is_file():
         return JSONResponse({"success": False, "error": {"code": "NOT_FOUND"}}, status_code=404)
+
+    if visibility == "private":
+        viewer = get_session_user(request)
+        meta_path = (target_dir / f"{filename}.meta.json").resolve()
+        if viewer != "Administrator" and meta_path.is_file():
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                owner = meta.get("uploaded_by")
+                if owner and viewer != owner:
+                    return JSONResponse(
+                        {"success": False, "error": {"code": "FORBIDDEN", "message": "Access denied."}},
+                        status_code=403,
+                    )
+            except (json.JSONDecodeError, OSError):
+                return JSONResponse(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "Access denied."}},
+                    status_code=403,
+                )
 
     ext = target_path.suffix.lower()
     headers = {"X-Content-Type-Options": "nosniff"}

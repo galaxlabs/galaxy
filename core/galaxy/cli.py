@@ -583,7 +583,7 @@ def cmd_worker(args) -> int:
     """Drain __Job and __Event Outbox queues for a site."""
     from galaxy.core.worker import WorkerRegistry, run_loop, run_once
 
-    cfg = _load_cfg(args)
+    cfg = _get_site(args)
     registry = WorkerRegistry()
     if args.once:
         conn = connect_site(cfg)
