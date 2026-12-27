@@ -369,6 +369,57 @@
     control.addEventListener("change", markDirty);
   });
 
+  // Parity with New DocType quick entry: dynamically show/hide type-dependent properties
+  const typeModeHint = builder.querySelector("[data-builder-type-mode]");
+  function builderPropWrap(name) {
+    return builder.querySelector(`[data-builder-property="${CSS.escape(name)}"]`);
+  }
+  function builderPropControl(name) {
+    return builder.querySelector(`[data-builder-property="${CSS.escape(name)}"] [data-field="${CSS.escape(name)}"]`);
+  }
+  function setPropVisible(name, visible) {
+    const wrap = builderPropWrap(name);
+    const control = builderPropControl(name);
+    if (wrap) wrap.hidden = !visible;
+    if (!visible && control && control.type === "checkbox") {
+      control.checked = false;
+    }
+  }
+  function syncTypeOptions() {
+    const isChild = Boolean(builderPropControl("is_child")?.checked);
+    const isSingle = Boolean(builderPropControl("is_single")?.checked);
+    const isSubmittable = Boolean(builderPropControl("is_submittable")?.checked);
+    const storageMode = String(builderPropControl("storage_mode")?.value || initial.storage_mode || "table");
+    const kind = String(builderPropControl("kind")?.value || initial.kind || "master");
+    const isVirtual = storageMode === "virtual" || kind === "virtual";
+
+    setPropVisible("is_single", !isChild);
+    setPropVisible("is_child", !isSingle);
+    setPropVisible("is_tree", !isChild && !isSingle);
+    setPropVisible("is_submittable", !isChild && !isSingle && !isVirtual);
+    setPropVisible("allow_amend", !isChild && !isSingle && !isVirtual && isSubmittable);
+    setPropVisible("allow_import", !isChild && !isSingle && !isVirtual);
+    setPropVisible("allow_export", !isChild && !isSingle);
+    setPropVisible("quick_entry", !isChild && !isSingle);
+    setPropVisible("track_changes", !isVirtual);
+    setPropVisible("title_field", !isChild && !isSingle);
+
+    if (typeModeHint) {
+      const badges = [];
+      if (isVirtual) badges.push("Virtual DocType (Python provider, no physical table)");
+      else if (isChild) badges.push("Child Table (rows edited inline inside a parent DocType)");
+      else if (isSingle) badges.push("Single DocType (one global settings record)");
+      else badges.push("Standard Master Table");
+      if (isSubmittable && !isChild && !isSingle && !isVirtual) badges.push("Submittable");
+      if (builderPropControl("is_tree")?.checked && !isChild && !isSingle) badges.push("Tree");
+      typeModeHint.textContent = `Mode: ${badges.join(" · ")}`;
+    }
+  }
+  ["is_child", "is_single", "is_tree", "is_submittable", "storage_mode", "kind"].forEach((name) => {
+    builderPropControl(name)?.addEventListener("change", syncTypeOptions);
+  });
+  syncTypeOptions();
+
   builder.querySelectorAll("[data-builder-tab-link]").forEach((link) => {
     link.addEventListener("click", (event) => {
       const tab = document.getElementById(`builder-tab-${link.dataset.builderTabLink}`);

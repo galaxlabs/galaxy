@@ -80,6 +80,7 @@
     dragSource: null, // { kind: 'palette', fieldtype } | { kind: 'field', uid }
   };
   let undoStack = [];
+  let redoStack = [];
   let uidCounter = 1;
 
   function nextUid() {
@@ -116,12 +117,35 @@
   function pushUndo() {
     undoStack.push(JSON.stringify(state.fields));
     if (undoStack.length > 25) undoStack.shift();
+    redoStack = [];
     updateUndoButton();
   }
 
   function updateUndoButton() {
-    const btn = root.querySelector("[data-vfb-undo]");
-    if (btn) btn.disabled = undoStack.length === 0;
+    const undoBtn = root.querySelector("[data-vfb-undo]");
+    if (undoBtn) undoBtn.disabled = undoStack.length === 0;
+    const redoBtn = root.querySelector("[data-vfb-redo]");
+    if (redoBtn) redoBtn.disabled = redoStack.length === 0;
+  }
+
+  function performUndo() {
+    if (undoStack.length === 0) return;
+    redoStack.push(JSON.stringify(state.fields));
+    if (redoStack.length > 25) redoStack.shift();
+    state.fields = JSON.parse(undoStack.pop());
+    syncToGrid();
+    render();
+    updateUndoButton();
+  }
+
+  function performRedo() {
+    if (redoStack.length === 0) return;
+    undoStack.push(JSON.stringify(state.fields));
+    if (undoStack.length > 25) undoStack.shift();
+    state.fields = JSON.parse(redoStack.pop());
+    syncToGrid();
+    render();
+    updateUndoButton();
   }
 
   function loadFromGrid() {
@@ -792,11 +816,26 @@
     });
   });
 
-  root.querySelector("[data-vfb-undo]")?.addEventListener("click", () => {
-    if (undoStack.length === 0) return;
-    state.fields = JSON.parse(undoStack.pop());
-    syncToGrid();
-    render();
+  root.querySelector("[data-vfb-undo]")?.addEventListener("click", performUndo);
+  root.querySelector("[data-vfb-redo]")?.addEventListener("click", performRedo);
+
+  document.addEventListener("keydown", (event) => {
+    if (!(event.ctrlKey || event.metaKey)) return;
+    const target = event.target;
+    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+    const formPanel = document.getElementById("builder-panel-form");
+    if (!formPanel || formPanel.hidden) return;
+    const key = event.key.toLowerCase();
+    if (key === "z" && event.shiftKey) {
+      event.preventDefault();
+      performRedo();
+    } else if (key === "z") {
+      event.preventDefault();
+      performUndo();
+    } else if (key === "y") {
+      event.preventDefault();
+      performRedo();
+    }
   });
 
   root.querySelector("[data-vfb-sync]")?.addEventListener("click", () => {

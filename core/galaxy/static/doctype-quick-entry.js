@@ -32,12 +32,16 @@
     const isChild = form.elements.is_child?.checked;
     const isSingle = form.elements.is_single?.checked;
     const isVirtual = form.elements.is_virtual?.checked;
+    const isSubmittable = form.elements.is_submittable?.checked;
 
     // Mutual exclusions & Frappe-style type-dependent visibility
     setOptionVisible("is_single", !isChild);
     setOptionVisible("is_child", !isSingle);
     setOptionVisible("is_tree", !isChild && !isSingle);
     setOptionVisible("is_submittable", !isChild && !isSingle && !isVirtual);
+    setOptionVisible("allow_amend", !isChild && !isSingle && !isVirtual && isSubmittable);
+    setOptionVisible("allow_import", !isChild && !isSingle && !isVirtual);
+    setOptionVisible("allow_export", !isChild && !isSingle);
     setOptionVisible("quick_entry", !isChild && !isSingle);
     setOptionVisible("track_changes", !isVirtual);
 
@@ -63,7 +67,7 @@
     }
   }
 
-  ["is_child", "is_single", "is_virtual"].forEach((name) => {
+  ["is_child", "is_single", "is_virtual", "is_submittable"].forEach((name) => {
     form.elements[name]?.addEventListener("change", syncTypeOptions);
   });
 
@@ -102,6 +106,9 @@
       is_single: isSingle,
       is_tree: checked("is_tree"),
       is_submittable: checked("is_submittable"),
+      allow_amend: checked("allow_amend"),
+      allow_import: checked("allow_import"),
+      allow_export: checked("allow_export"),
       track_changes: checked("track_changes"),
       quick_entry: checked("quick_entry"),
       fields: initialFields,

@@ -111,17 +111,25 @@ BUILDER_TABS: list[dict] = [
                 ],
             },
             {
-                "key": "appearance",
-                "label": "Appearance",
-                "fields": ["icon", "color_token"],
+                "key": "type_behavior",
+                "label": "DocType Type & Lifecycle",
+                "fields": [
+                    "storage_mode", "is_child", "is_single", "is_tree",
+                    "is_submittable", "allow_amend",
+                ],
             },
             {
                 "key": "behavior",
-                "label": "Behavior",
+                "label": "Import, Export & Behavior",
                 "fields": [
-                    "quick_entry", "allow_import", "allow_export",
+                    "allow_import", "allow_export", "quick_entry",
                     "track_changes", "audit_mode", "revision_mode",
                 ],
+            },
+            {
+                "key": "appearance",
+                "label": "Appearance",
+                "fields": ["icon", "color_token"],
             },
             {
                 "key": "sorting",
@@ -167,8 +175,7 @@ BUILDER_TABS: list[dict] = [
                 "key": "storage",
                 "label": "Storage",
                 "fields": [
-                    "storage_mode", "table_name", "storage_connector",
-                    "is_child", "is_single", "is_tree",
+                    "table_name", "storage_connector",
                 ],
             },
             {
@@ -178,9 +185,9 @@ BUILDER_TABS: list[dict] = [
             },
             {
                 "key": "lifecycle",
-                "label": "Lifecycle",
+                "label": "Lifecycle Policies",
                 "fields": [
-                    "lifecycle_mode", "is_submittable", "allow_amend",
+                    "lifecycle_mode",
                     "posting_policy", "cancellation_policy",
                     "deletion_policy", "retention_policy",
                 ],

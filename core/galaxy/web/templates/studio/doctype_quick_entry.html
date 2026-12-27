@@ -41,7 +41,10 @@
       <label data-option-wrap="is_single"><input type="checkbox" name="is_single"><span><strong>Single</strong><small>Stores one global settings record.</small></span></label>
       <label data-option-wrap="is_virtual"><input type="checkbox" name="is_virtual"><span><strong>Virtual</strong><small>Uses a Python provider instead of a table.</small></span></label>
       <label data-option-wrap="is_submittable"><input type="checkbox" name="is_submittable"><span><strong>Submittable</strong><small>Draft, Submitted, and Cancelled states.</small></span></label>
+      <label data-option-wrap="allow_amend"><input type="checkbox" name="allow_amend"><span><strong>Allow amend</strong><small>Let users amend cancelled documents.</small></span></label>
       <label data-option-wrap="is_tree"><input type="checkbox" name="is_tree"><span><strong>Tree</strong><small>Hierarchical parent/child records.</small></span></label>
+      <label data-option-wrap="allow_import"><input type="checkbox" name="allow_import"><span><strong>Allow import</strong><small>Enable CSV/JSON data import for this DocType.</small></span></label>
+      <label data-option-wrap="allow_export"><input type="checkbox" name="allow_export"><span><strong>Allow export</strong><small>Enable CSV/JSON data export from List view.</small></span></label>
       <label data-option-wrap="track_changes"><input type="checkbox" name="track_changes"><span><strong>Track changes</strong><small>Records changes in the audit trail.</small></span></label>
       <label data-option-wrap="quick_entry"><input type="checkbox" name="quick_entry"><span><strong>Quick entry</strong><small>Compact modal for fast record creation.</small></span></label>
     </fieldset>
@@ -50,4 +53,4 @@
   </form>
 </section>
 {% endblock %}
-{% block scripts %}<script src="/static/doctype-quick-entry.js?v=20261227p" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/doctype-quick-entry.js?v=20261227r" defer></script>{% endblock %}
