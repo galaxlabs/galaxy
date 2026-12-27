@@ -85,6 +85,35 @@ def register_app_hooks(
 
 
 _LOADED_HOOK_PATHS: set[Path] = set()
+_REGISTERED_BY_HOOK_PATH: dict[Path, dict[str, list[Any]]] = {}
+
+
+def unload_app_hooks(
+    hooks_file: Path,
+    *,
+    lifecycle_registry: Any = None,
+    unregister_method_fn: Any = None,
+) -> bool:
+    """Unload all lifecycle hooks and ``@whitelist`` methods registered by ``hooks_file`` (BUG-067)."""
+    resolved = Path(hooks_file).resolve()
+    entry = _REGISTERED_BY_HOOK_PATH.pop(resolved, None)
+    _LOADED_HOOK_PATHS.discard(resolved)
+    if entry is None:
+        return False
+    if lifecycle_registry is None:
+        from galaxy.model.lifecycle import lifecycle as _lifecycle
+
+        lifecycle_registry = _lifecycle
+    if unregister_method_fn is None:
+        from galaxy.core.decorators import unregister_whitelisted_method
+
+        unregister_method_fn = unregister_whitelisted_method
+    for event_name, target_dt, fn in entry.get("doc_events", []):
+        if hasattr(lifecycle_registry, "unregister"):
+            lifecycle_registry.unregister(event_name, target_dt, fn)
+    for dotted_path in entry.get("whitelisted_methods", []):
+        unregister_method_fn(dotted_path)
+    return True
 
 
 def installed_app_source_paths(conn: Any) -> list[tuple[str, Path]]:

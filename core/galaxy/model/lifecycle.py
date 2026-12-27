@@ -95,6 +95,15 @@ class LifecycleRegistry:
         else:
             self._global_hooks[event].append(func)
 
+    def unregister(self, event: str, doctype: str | None, func: Callable) -> bool:
+        """Remove a previously registered hook callable (BUG-067)."""
+        bucket = self._hooks.get(doctype, {}).get(event, []) if doctype else self._global_hooks.get(event, [])
+        try:
+            bucket.remove(func)
+            return True
+        except ValueError:
+            return False
+
     def run(self, event: str, doctype: str, doc: dict[str, Any],
             context: dict[str, Any] | None = None) -> None:
         """Run all hooks for an event.

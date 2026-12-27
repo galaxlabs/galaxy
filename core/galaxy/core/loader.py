@@ -84,6 +84,29 @@ AGGREGATE_TABLES: dict[str, tuple[str, dict[str, str]]] = {
     )}),
 }
 
+def _json_or_str(value: Any) -> Any:
+    """Serialize dict/list metadata expressions to JSON strings for TEXT columns (BUG-066)."""
+    if value is None or isinstance(value, str):
+        return value
+    return json.dumps(value, sort_keys=True)
+
+
+def _normalize_perm_level(value: Any) -> str:
+    """Preserve valid permission_level strings/non-negative ints (BUG-064)."""
+    if value is None:
+        return "read"
+    if isinstance(value, bool):
+        raise MetadataError(f"Invalid permission_level: {value!r}")
+    if isinstance(value, int):
+        if value < 0:
+            raise MetadataError(f"permission_level must be >= 0, got {value}")
+        return str(value)
+    text = str(value).strip().lower()
+    if text == "":
+        return "read"
+    return text
+
+
 AGGREGATE_DEFAULTS = {
     "permissions": {
         "permission_level": "read", **{key: False for key in (
@@ -417,11 +440,11 @@ def install_core_metadata(
                 "relation_target": field.get("relation_target"),
                 "dynamic_link_source": field.get("dynamic_link_source"),
                 "child_doctype": field.get("child_doctype"),
-                "depends_on": field.get("depends_on"),
-                "visible_when": field.get("visible_when"),
-                "required_when": field.get("required_when"),
-                "read_only_when": field.get("read_only_when"),
-                "permission_level": _or(field, "permission_level", "read"),
+                "depends_on": _json_or_str(field.get("depends_on")),
+                "visible_when": _json_or_str(field.get("visible_when")),
+                "required_when": _json_or_str(field.get("required_when")),
+                "read_only_when": _json_or_str(field.get("read_only_when")),
+                "permission_level": _normalize_perm_level(_or(field, "permission_level", "read")),
                 "masking_policy": field.get("masking_policy"),
                 "component": field.get("component"),
                 "placeholder": field.get("placeholder"),
@@ -429,7 +452,7 @@ def install_core_metadata(
                 "description": field.get("description"),
                 "width": field.get("width"),
                 "columns": field.get("columns"),
-                "presentation_options": field.get("presentation_options"),
+                "presentation_options": _json_or_str(field.get("presentation_options")),
                 "fetch_from": field.get("fetch_from"),
                 "fetch_if_empty": bool(_or(field, "fetch_if_empty", False)),
                 "mandatory_depends_on": field.get("mandatory_depends_on"),
@@ -446,7 +469,7 @@ def install_core_metadata(
                 "bold": bool(_or(field, "bold", False)),
                 "allow_in_quick_entry": bool(_or(field, "allow_in_quick_entry", False)),
                 "allow_bulk_edit": bool(_or(field, "allow_bulk_edit", False)),
-                "link_filters": field.get("link_filters"),
+                "link_filters": _json_or_str(field.get("link_filters")),
                 "is_system": bool(_or(field, "is_system", False)),
             }
             _upsert_row(conn, "__DocField", row)
@@ -548,8 +571,13 @@ def _sync_aggregate_children(
                 ) if definition.get(key)),
                 str(idx),
             )
+            perm_level_suffix = ""
+            if collection == "permissions" and not definition.get("name"):
+                norm_lvl = _normalize_perm_level(definition.get("permission_level"))
+                if norm_lvl not in {"0", "read"}:
+                    perm_level_suffix = f".{norm_lvl}"
             row_name = definition.get("name") or (
-                f"{doctype['name']}.{collection}.{natural_name}"
+                f"{doctype['name']}.{collection}.{natural_name}{perm_level_suffix}"
             )
             row = {
                 "id": str(uuid.uuid4()), "name": row_name,
@@ -561,8 +589,8 @@ def _sync_aggregate_children(
                 default = AGGREGATE_DEFAULTS.get(collection, {}).get(logical)
                 raw = definition.get(logical)
                 value = default if raw is None else raw
-                if logical == "permission_level" and isinstance(value, int):
-                    value = "read"
+                if logical == "permission_level":
+                    value = _normalize_perm_level(value)
                 if logical in {"fields", "reference_fields", "config"} and (
                     value is not None and not isinstance(value, str)
                 ):

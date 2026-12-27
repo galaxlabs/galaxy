@@ -75,6 +75,11 @@ def register_whitelisted_method(dotted_path: str, fn: Callable[..., Any]) -> Non
     _METHOD_REGISTRY[dotted_path] = (fn, spec)
 
 
+def unregister_whitelisted_method(dotted_path: str) -> bool:
+    """Remove a previously registered ``@whitelist`` method (BUG-067)."""
+    return _METHOD_REGISTRY.pop(dotted_path, None) is not None
+
+
 def resolve_whitelisted_method(dotted_path: str) -> tuple[Callable[..., Any], WhitelistSpec] | None:
     return _METHOD_REGISTRY.get(dotted_path)
 
