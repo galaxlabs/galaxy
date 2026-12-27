@@ -7,18 +7,20 @@ from pathlib import Path
 import pytest
 
 from galaxy.core.loader import MetadataError, SYSTEM_FIELDS, validate_field_definition
-from galaxy.model.customizations import RESERVED_FIELDNAMES as CUSTOM_RESERVED
+from galaxy.model import customizations
 from galaxy.model.field_type_registry import FieldTypeRegistry
-from galaxy.model.meta_models import DocTypeDraft
+from galaxy.model.meta_authoring_service import MetadataAuthoringService
+from galaxy.model.meta_models import DocFieldDraft, DocTypeDraft
 
 ROOT = Path(__file__).resolve().parents[1] / "galaxy"
 
 
 def test_customizations_uses_canonical_system_fields():
-    assert CUSTOM_RESERVED == SYSTEM_FIELDS
-    assert "updated_at" not in CUSTOM_RESERVED
-    assert "revision" in CUSTOM_RESERVED
-    assert "parent_id" in CUSTOM_RESERVED
+    assert customizations.SYSTEM_FIELDS == SYSTEM_FIELDS
+    assert not hasattr(customizations, "RESERVED_FIELDNAMES")
+    assert "updated_at" not in customizations.SYSTEM_FIELDS
+    assert "revision" in customizations.SYSTEM_FIELDS
+    assert "parent_id" in customizations.SYSTEM_FIELDS
 
 
 def test_loader_case_insensitive_reserved_and_name_constraints():
@@ -73,8 +75,32 @@ def test_visual_form_builder_scope_autoslug_and_record_form_lock():
     assert "const AUTO_FIELDNAME_RE" in vfb
     assert "slugifyFieldname" in vfb
     assert "data-vfb-name-note" in vfb
+    assert "must have fieldtype Data" in vfb
     assert '"parentfield"' not in vfb
     assert "const RESERVED_FIELDNAMES = new Set([\n    \"id\", \"owner\"," in vfb
 
+    dbj = (ROOT / "static" / "doctype-builder.js").read_text(encoding="utf-8")
+    assert "TABULAR_RESERVED" in dbj
+    assert "Invalid type for 'name'" in dbj
+
     form = (ROOT / "web" / "templates" / "desk" / "record_form.html").read_text(encoding="utf-8")
     assert "not doctype.business_name_mutable" in form
+
+
+def test_docfield_draft_and_system_manager_perm_guard():
+    # DocFieldDraft allows `idx` (not in ALWAYS_RESERVED) and rejects `Owner` (case-insensitive)
+    DocFieldDraft(fieldname="idx", fieldtype="Int")
+    with pytest.raises(ValueError):
+        DocFieldDraft(fieldname="Owner", fieldtype="Data")
+
+    # _guard_system_manager_perms fills missing and None keys, keeps explicit False
+    rows = [
+        {"role": "System Manager", "write": True, "read": None},
+        {"role": "System Manager", "read": False, "write": True},
+    ]
+    MetadataAuthoringService._guard_system_manager_perms(rows)
+    assert rows[0]["read"] is True
+    assert rows[0]["create"] is True
+    assert rows[0]["delete"] is True
+    assert rows[1]["read"] is False
+    assert rows[1]["create"] is True

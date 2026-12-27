@@ -249,18 +249,32 @@
     "JSON": "Default and Presentation Options must contain valid JSON.",
   };
 
+  const TABULAR_RESERVED = new Set([
+    "id", "owner", "created_at", "created_by", "modified_at",
+    "modified_by", "revision", "lifecycle_state", "docstatus", "is_archived",
+  ]);
+
   function updateFieldGuidance(panel) {
     if (!panel) return;
     const type = panel.querySelector('[data-field="fieldtype"]')?.value || "Data";
+    const fn = (panel.querySelector('[data-field="fieldname"]')?.value || "").trim().toLowerCase();
     const guidance = panel.querySelector("[data-field-type-guidance]");
     if (guidance) {
       guidance.replaceChildren();
       const titleEl = document.createElement("strong");
-      titleEl.textContent = type;
       const bodyEl = document.createElement("span");
-      bodyEl.textContent =
-        FIELD_GUIDANCE[type] ||
-        "Configure storage, validation, list, and presentation properties below.";
+      if (TABULAR_RESERVED.has(fn)) {
+        titleEl.textContent = "⚠ Reserved fieldname";
+        bodyEl.textContent = `"${fn}" collides with a kernel system field — choose a different fieldname.`;
+      } else if (fn === "name" && type !== "Data") {
+        titleEl.textContent = "⚠ Invalid type for 'name'";
+        bodyEl.textContent = "Business identity field 'name' must have fieldtype 'Data' and cannot be sensitive.";
+      } else {
+        titleEl.textContent = type;
+        bodyEl.textContent =
+          FIELD_GUIDANCE[type] ||
+          "Configure storage, validation, list, and presentation properties below.";
+      }
       guidance.append(titleEl, bodyEl);
     }
   }
@@ -315,7 +329,7 @@
       const control = event.target.closest("[data-field]");
       if (control) {
         markDirty();
-        if (control.dataset.field === "fieldtype") {
+        if (control.dataset.field === "fieldtype" || control.dataset.field === "fieldname") {
           updateFieldGuidance(control.closest("[data-field-detail]"));
         }
         refreshRowSummary(control.closest("[data-child-row]"));

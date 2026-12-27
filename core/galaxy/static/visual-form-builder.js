@@ -532,6 +532,7 @@
     const fnameLower = (field.fieldname || "").trim().toLowerCase();
     const isReserved = !isLayout && RESERVED_FIELDNAMES.has(fnameLower);
     const isBusinessName = !isLayout && fnameLower === "name";
+    const nameTypeInvalid = isBusinessName && ft !== "Data";
     const showLength = ["Data", "Link", "Dynamic Link", "Password", "Select", "Read Only", "Attach", "Attach Image", "Int", "Float", "Currency", "Percent"].includes(ft);
     const showPrecision = ["Float", "Currency", "Percent"].includes(ft);
     const showTranslatable = ["Data", "Select", "Text", "Small Text", "Text Editor"].includes(ft);
@@ -560,7 +561,7 @@
           <span>Fieldname</span>
           <input type="text" data-vfb-prop="fieldname" value="${escapeHtml(field.fieldname)}" />
           <small data-vfb-reserved-warn style="color:#b91c1c;font-weight:600;${isReserved ? "" : "display:none;"}">⚠ Reserved system name — choose a different fieldname.</small>
-          <small data-vfb-name-note style="color:#1d4ed8;font-weight:500;${isBusinessName ? "" : "display:none;"}">ℹ Business identity field (must stay Data and non-sensitive).</small>
+          <small data-vfb-name-note style="color:${nameTypeInvalid ? "#b91c1c;font-weight:600" : "#1d4ed8;font-weight:500"};${isBusinessName ? "" : "display:none;"}">${nameTypeInvalid ? "⚠ Business identity field 'name' must have fieldtype Data (non-sensitive)." : "ℹ Business identity field (must stay Data and non-sensitive)."}</small>
         </label>
         <label class="vfb-prop">
           <span>Field type</span>
@@ -790,7 +791,14 @@
       const next = input.value.trim();
       if (next && next !== field.label) {
         pushUndo();
+        const prevLabel = field.label;
         field.label = next;
+        const curFn = String(field.fieldname || "");
+        if (!["Tab Break", "Section Break", "Column Break"].includes(field.fieldtype)
+            && (!curFn || AUTO_FIELDNAME_RE.test(curFn) || curFn === slugifyFieldname(prevLabel))) {
+          const nextFn = slugifyFieldname(next);
+          if (nextFn) field.fieldname = nextFn;
+        }
         syncToGrid();
       }
       render();
@@ -843,7 +851,16 @@
       const warnEl = root.querySelector("[data-vfb-reserved-warn]");
       if (warnEl) warnEl.style.display = (!isLayout && RESERVED_FIELDNAMES.has(fnLower)) ? "" : "none";
       const noteEl = root.querySelector("[data-vfb-name-note]");
-      if (noteEl) noteEl.style.display = (!isLayout && fnLower === "name") ? "" : "none";
+      if (noteEl) {
+        const isName = !isLayout && fnLower === "name";
+        const badType = isName && field.fieldtype !== "Data";
+        noteEl.style.display = isName ? "" : "none";
+        noteEl.style.color = badType ? "#b91c1c" : "#1d4ed8";
+        noteEl.style.fontWeight = badType ? "600" : "500";
+        noteEl.textContent = badType
+          ? "⚠ Business identity field 'name' must have fieldtype Data (non-sensitive)."
+          : "ℹ Business identity field (must stay Data and non-sensitive).";
+      }
     }
   });
 

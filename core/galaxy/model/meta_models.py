@@ -237,7 +237,7 @@ class DocFieldDraft(BaseModel):
     def _validate_fieldname(cls, value: str) -> str:
         if not _IDENT_RE.match(value):
             raise ValueError(f"invalid fieldname {value!r}")
-        if value in RESERVED_FIELDNAMES:
+        if value.lower() in ALWAYS_RESERVED:
             raise ValueError(f"field {value!r} collides with a reserved system field")
         return value
 

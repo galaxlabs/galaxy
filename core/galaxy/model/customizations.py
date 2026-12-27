@@ -12,8 +12,6 @@ from typing import Any
 
 from galaxy.core.loader import SYSTEM_FIELDS
 
-RESERVED_FIELDNAMES: frozenset[str] = SYSTEM_FIELDS
-
 ALLOWED_PROPERTY_SETTER_KEYS: frozenset[str] = frozenset({
     "label",
     "description",
@@ -77,7 +75,7 @@ def apply_customizations(
         if cf.doctype != doctype:
             continue
         fname = cf.fieldname.strip()
-        if not fname or fname.lower() in RESERVED_FIELDNAMES:
+        if not fname or fname.lower() in SYSTEM_FIELDS:
             raise CustomizationError(f"Custom Field name {fname!r} is reserved or empty")
         if fname in by_name:
             raise CustomizationError(f"Custom Field {fname!r} already exists on {doctype!r}")

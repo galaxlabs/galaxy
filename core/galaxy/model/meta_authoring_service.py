@@ -562,9 +562,10 @@ class MetadataAuthoringService:
         normalized["name"] = definition_name
         normalized["fields"] = self._rows(definition.get("fields", []))
         for collection in AGGREGATE_COLLECTIONS:
-            normalized[collection] = self._rows(
-                definition.get(collection, [])
-            )
+            norm_rows = self._rows(definition.get(collection, []))
+            if collection == "permissions":
+                self._guard_system_manager_perms(norm_rows)
+            normalized[collection] = norm_rows
         return normalized
 
     def _normalize_new(
@@ -596,13 +597,17 @@ class MetadataAuthoringService:
                 rows = [DEFAULT_SYSTEM_MANAGER_PERMISSION]
             norm_rows = self._rows(rows)
             if collection == "permissions":
-                for perm in norm_rows:
-                    if perm.get("role") == "System Manager":
-                        for key in ("read", "write", "create", "delete"):
-                            if key not in perm:
-                                perm[key] = DEFAULT_SYSTEM_MANAGER_PERMISSION[key]
+                self._guard_system_manager_perms(norm_rows)
             normalized[collection] = norm_rows
         return normalized
+
+    @staticmethod
+    def _guard_system_manager_perms(norm_rows: list[dict[str, Any]]) -> None:
+        for perm in norm_rows:
+            if perm.get("role") == "System Manager":
+                for key in ("read", "write", "create", "delete"):
+                    if key not in perm or perm[key] is None:
+                        perm[key] = DEFAULT_SYSTEM_MANAGER_PERMISSION[key]
 
     def _persist_draft(
         self,
