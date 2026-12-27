@@ -478,4 +478,7 @@ def _exception_response(request: Request, exc: Exception):
         return _error(request, 422, "FIELD_VALIDATION_ERROR", str(exc))
     if isinstance(exc, DocumentStorageError):
         return _error(request, 404, "NOT_FOUND", "Resource storage is unavailable.")
+    sqlstate = getattr(exc, "sqlstate", None) or getattr(getattr(exc, "__cause__", None), "sqlstate", None)
+    if sqlstate == "23505" or exc.__class__.__name__ == "UniqueViolation":
+        return _error(request, 409, "DUPLICATE_NAME", "A record with this name already exists.")
     return _error(request, 500, "INTERNAL_ERROR", "The request could not be completed.")

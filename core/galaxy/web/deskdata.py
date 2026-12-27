@@ -137,12 +137,19 @@ class DeskData:
             "amend": self.can(bundle, "amend"),
         }
 
-    def list_records(self, bundle: CompiledMetaBundle, *, limit: int = 200):
+    def list_records(self, bundle: CompiledMetaBundle, *, limit: int = 200, offset: int = 0):
         result = self.documents.list(
             self.context, bundle.doctype,
-            {"limit": limit, "sort": "name", "order": "asc"},
+            {"limit": limit, "offset": offset, "sort": "name", "order": "asc"},
         )
         return [item.to_dict() for item in result.items]
+
+    def list_page(self, bundle: CompiledMetaBundle, *, limit: int = 50, offset: int = 0) -> tuple[list[dict[str, Any]], int]:
+        result = self.documents.list(
+            self.context, bundle.doctype,
+            {"limit": limit, "offset": offset, "sort": "name", "order": "asc"},
+        )
+        return [item.to_dict() for item in result.items], int(result.total)
 
     def list_all_records(self, bundle: CompiledMetaBundle, *, page_size: int = 200, max_rows: int = 5000):
         """Paginate through all readable records for accurate Report/Kanban totals."""

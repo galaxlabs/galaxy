@@ -90,10 +90,21 @@ def records_list(request: Request):
                 ],
             })
         try:
+            raw_page = int(request.query_params.get("page") or 1)
+        except (TypeError, ValueError):
+            raw_page = 1
+        req_page = max(1, raw_page)
+        try:
+            raw_limit = int(request.query_params.get("limit") or 50)
+        except (TypeError, ValueError):
+            raw_limit = 50
+        req_limit = max(1, min(raw_limit, 500))
+        req_offset = (req_page - 1) * req_limit
+        try:
             bundle = data.doctype_bundle(doctype)
             if not data.can(bundle, "read"):
                 raise DocumentPermissionError("DocType is not available in Desk")
-            records = data.list_records(bundle)
+            records, total_count = data.list_page(bundle, limit=req_limit, offset=req_offset)
         except (KeyError, DocumentNotFoundError, DocumentStorageError):
             return _not_found(f"DocType {doctype!r} not found")
         except DocumentPermissionError:
@@ -149,9 +160,6 @@ def records_list(request: Request):
         from galaxy.core.pagination import compute_pagination
         from galaxy.core.views import aggregate_report, build_calendar_month, group_records_for_kanban, resolve_doctype_views
 
-        req_page = int(request.query_params.get("page") or 1)
-        req_limit = int(request.query_params.get("limit") or 50)
-        total_count = max(len(records), data.count(doctype) if not doctype.startswith("__") else len(records))
         pagination = compute_pagination(page=req_page, limit=req_limit, total=total_count, max_limit=500).to_dict()
 
         views = [v.to_dict() for v in resolve_doctype_views(bundle)]
@@ -198,8 +206,18 @@ def records_list(request: Request):
             req_df = request.query_params.get("date_field")
             df = req_df if any(d["fieldname"] == req_df for d in date_fields) else (date_fields[0]["fieldname"] if date_fields else None)
             if df:
-                cy = int(request.query_params.get("year") or today.year)
-                cm = int(request.query_params.get("month") or today.month)
+                try:
+                    cy = int(request.query_params.get("year") or today.year)
+                except (TypeError, ValueError):
+                    cy = today.year
+                if not 1900 <= cy <= 2100:
+                    cy = today.year
+                try:
+                    cm = int(request.query_params.get("month") or today.month)
+                except (TypeError, ValueError):
+                    cm = today.month
+                if not 1 <= cm <= 12:
+                    cm = today.month
                 all_cal_records = (
                     data.list_all_records(bundle, max_rows=5000)
                     if hasattr(data, "list_all_records") else records
@@ -237,10 +255,21 @@ def records_list_client(request: Request):
         data = _data(request, conn)
         doctype = request.path_params["doctype"]
         try:
+            raw_page = int(request.query_params.get("page") or 1)
+        except (TypeError, ValueError):
+            raw_page = 1
+        req_page = max(1, raw_page)
+        try:
+            raw_limit = int(request.query_params.get("limit") or 50)
+        except (TypeError, ValueError):
+            raw_limit = 50
+        req_limit = max(1, min(raw_limit, 500))
+        req_offset = (req_page - 1) * req_limit
+        try:
             bundle = data.doctype_bundle(doctype)
             if not data.can(bundle, "read"):
                 raise DocumentPermissionError("DocType is not available in Desk")
-            records = data.list_records(bundle)
+            records, total_count = data.list_page(bundle, limit=req_limit, offset=req_offset)
         except (KeyError, DocumentNotFoundError, DocumentStorageError):
             return _not_found(f"DocType {doctype!r} not found")
         except DocumentPermissionError:

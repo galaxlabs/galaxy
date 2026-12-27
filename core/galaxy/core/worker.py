@@ -42,9 +42,16 @@ def build_default_registry() -> WorkerRegistry:
     reg = WorkerRegistry()
     reg.register_job("noop", lambda payload: {"status": "ok"})
     reg.register_job("audit_ping", lambda payload: {"pong": True, "echo": payload.get("echo")})
-    reg.register_event("document.created", lambda payload: None)
-    reg.register_event("document.updated", lambda payload: None)
-    reg.register_event("document.deleted", lambda payload: None)
+    for ev in (
+        "document.create", "document.created",
+        "document.update", "document.updated",
+        "document.delete", "document.deleted",
+        "document.archive", "document.archived",
+        "document.submit", "document.submitted",
+        "document.cancel", "document.cancelled",
+        "document.amend", "document.amended",
+    ):
+        reg.register_event(ev, lambda payload: None)
     return reg
 
 
