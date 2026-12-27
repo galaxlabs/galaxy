@@ -36,6 +36,24 @@ class WorkerRegistry:
     def get_event(self, event_type: str) -> EventHandler | None:
         return self._events.get(event_type)
 
+    def register_app_handlers(
+        self,
+        *,
+        jobs: dict[str, JobHandler] | None = None,
+        events: dict[str, EventHandler] | None = None,
+    ) -> dict[str, int]:
+        """Register custom job and event handlers contributed by an installed app."""
+        j_count = e_count = 0
+        for name, fn in (jobs or {}).items():
+            if callable(fn):
+                self.register_job(name, fn)
+                j_count += 1
+        for name, fn in (events or {}).items():
+            if callable(fn):
+                self.register_event(name, fn)
+                e_count += 1
+        return {"jobs": j_count, "events": e_count}
+
 
 def build_default_registry() -> WorkerRegistry:
     """Create a WorkerRegistry pre-populated with safe built-in system handlers."""

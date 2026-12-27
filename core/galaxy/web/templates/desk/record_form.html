@@ -134,6 +134,19 @@
     <div><strong>Created:</strong> {{ record.get('created_by') or 'system' }} · {{ record.get('created_at') or '' }}</div>
     <div><strong>Last modified:</strong> {{ record.get('modified_by') or 'system' }} · {{ record.get('modified_at') or '' }}</div>
     <div><strong>Revision:</strong> #{{ record.get('revision', 1) }}</div>
+    {% if version_diffs %}
+    <div style="margin-block-start:6px;border-block-start:1px solid var(--gx-border,#e2e8f0);padding-block-start:6px;">
+      <strong>Field Changes:</strong>
+      <table style="width:100%;font-size:12px;margin-block-start:4px;border-collapse:collapse;">
+        <thead><tr><th style="text-align:start;padding:3px 6px;">Field</th><th style="text-align:start;padding:3px 6px;">Old</th><th style="text-align:start;padding:3px 6px;">New</th></tr></thead>
+        <tbody>
+          {% for ch in version_diffs %}
+          <tr><td style="padding:3px 6px;"><code>{{ ch.field }}</code></td><td style="padding:3px 6px;color:#b91c1c;">{{ ch.old }}</td><td style="padding:3px 6px;color:#15803d;">{{ ch.new }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
   </div>
 </details>
 <section class="gx-comments-panel" data-comments-panel data-doctype="{{ doctype.name }}" data-docname="{{ record.name }}" data-csrf-token="{{ csrf_token }}" style="margin-block-start:12px;border:1px solid var(--gx-border,#e2e8f0);border-radius:10px;padding:14px;background:var(--gx-surface,#fff);">
