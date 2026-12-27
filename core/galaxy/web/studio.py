@@ -1526,7 +1526,17 @@ async def mutate_apps_modules(request: Request):
                 docname=name, payload={"app_name": app_name, "version": version}, commit=False,
             )
             conn.commit()
-            return _success(request, {"name": name, "app_name": app_name, "default_module": default_mod}, status_code=201)
+            from pathlib import Path
+            from galaxy.codegen.scaffold import scaffold_app
+
+            cfg = request.app.state.cfg
+            apps_root = Path(getattr(cfg, "site_dir", None) or (Path.cwd() / "sites" / site_key)) / "apps"
+            scaffold_info = scaffold_app(apps_root, name, module_name=default_mod, description=description or "")
+            return _success(
+                request,
+                {"name": name, "app_name": app_name, "default_module": default_mod, "scaffold": scaffold_info},
+                status_code=201,
+            )
 
         if action == "create_module":
             module_name = str(body.get("module_name") or "").strip()
@@ -1558,8 +1568,61 @@ async def mutate_apps_modules(request: Request):
                 docname=module_name, payload={"application": application}, commit=False,
             )
             conn.commit()
-            return _success(request, {"name": module_name, "application": application}, status_code=201)
+            from pathlib import Path
+            from galaxy.codegen.scaffold import scaffold_app
+
+            cfg = request.app.state.cfg
+            apps_root = Path(getattr(cfg, "site_dir", None) or (Path.cwd() / "sites" / site_key)) / "apps"
+            scaffold_info = scaffold_app(apps_root, application, module_name=module_name, description=description or "")
+            return _success(
+                request,
+                {"name": module_name, "application": application, "scaffold": scaffold_info},
+                status_code=201,
+            )
 
         return _error(request, 400, "INVALID_ACTION", f"Unsupported action: {action!r}")
+    finally:
+        conn.close()
+
+
+async def scaffold_doctype_api(request: Request):
+    """POST /api/v1/studio/doctypes/scaffold -> create Frappe-style DocType folder."""
+    from pathlib import Path
+    from galaxy.codegen.scaffold import scaffold_doctype
+    from galaxy.core.runtime_services import AuditService
+
+    principal = _guard(request, mutate=True)
+    if not isinstance(principal, str):
+        return principal
+    if principal != "Administrator":
+        return _error(request, 403, "FORBIDDEN", "Administrator is required.")
+    try:
+        body = await _body(request)
+    except ValueError as exc:
+        return _error(request, 400, "INVALID_REQUEST", str(exc))
+    doctype = str(body.get("doctype") or "").strip()
+    if not doctype:
+        return _error(request, 400, "INVALID_INPUT", "doctype is required.")
+
+    cfg = request.app.state.cfg
+    site_key = cfg.identity.site_key
+    apps_root = Path(getattr(cfg, "site_dir", None) or (Path.cwd() / "sites" / site_key)) / "apps"
+    conn = connect_site(cfg)
+    try:
+        meta = MetaService(conn, cfg.identity)
+        try:
+            bundle = meta.get_meta(doctype)
+        except KeyError:
+            return _error(request, 404, "NOT_FOUND", f"DocType '{doctype}' not found.")
+        info = scaffold_doctype(apps_root, bundle)
+        AuditService(conn, site_key=site_key).append(
+            actor=principal,
+            action="studio.doctype_scaffold",
+            doctype=doctype,
+            docname=doctype,
+            payload={"doctype_dir": info["doctype_dir"]},
+            commit=True,
+        )
+        return _success(request, info, status_code=201)
     finally:
         conn.close()

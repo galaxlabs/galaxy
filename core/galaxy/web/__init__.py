@@ -113,6 +113,8 @@ def create_app(cfg: SiteConfig, *, secret_key: str = _DEFAULT_DEV_SECRET) -> Sta
               methods=["GET"]),
         Route("/api/v1/studio/apps", studio.mutate_apps_modules,
               methods=["POST"]),
+        Route("/api/v1/studio/doctypes/scaffold", studio.scaffold_doctype_api,
+              methods=["POST"]),
         Route("/studio/doctypes/new", studio.new_doctype_builder_page,
               methods=["GET"]),
         Route("/studio/doctypes/drafts/{draft_id}",
