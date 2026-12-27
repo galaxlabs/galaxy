@@ -154,13 +154,13 @@ def records_list(request: Request):
         if active_view not in available_keys:
             active_view = "list"
 
+        k_view = next((v for v in views if v["key"] == "kanban"), None)
+        kanban_status_fields = (k_view or {}).get("options", {}).get("status_fields") or []
         kanban_columns = []
         kanban_field = None
         if active_view == "kanban":
-            k_view = next((v for v in views if v["key"] == "kanban"), None)
-            status_fields = (k_view or {}).get("options", {}).get("status_fields") or []
             requested_kf = request.query_params.get("group_by")
-            sf = next((s for s in status_fields if s["fieldname"] == requested_kf), status_fields[0] if status_fields else None)
+            sf = next((s for s in kanban_status_fields if s["fieldname"] == requested_kf), kanban_status_fields[0] if kanban_status_fields else None)
             if sf:
                 kanban_field = sf["fieldname"]
                 kanban_columns = group_records_for_kanban(records, sf["fieldname"], sf.get("options") or [])
@@ -186,6 +186,7 @@ def records_list(request: Request):
             "views": views,
             "active_view": active_view,
             "kanban_field": kanban_field,
+            "kanban_status_fields": kanban_status_fields,
             "kanban_columns": kanban_columns,
             "report_rows": report_rows,
             "report_group_by": report_group_by,

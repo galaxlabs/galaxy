@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Galaxy{% endblock %}</title>
   <link rel="stylesheet" href="/static/tailwind.css?v=20261226b">
-  <link rel="stylesheet" href="/static/site.css?v=20261227q">
+  <link rel="stylesheet" href="/static/site.css?v=20261227r">
 </head>
 <body class="min-h-screen antialiased {% block body_class %}{% endblock %}">
   {% if user %}
-  <header class="topbar gx-espresso-bar" aria-label="Site header">
+  <header class="topbar gx-ui-bar" aria-label="Site header">
     <div class="topbar-inner gx-bar-inner">
       <div class="gx-bar-start">
         <button type="button" class="gx-icon-btn" data-sidebar-toggle aria-expanded="true" aria-label="Toggle sidebar" title="Toggle sidebar">
@@ -46,7 +46,7 @@
   {% endif %}
 
   {% if user %}<div class="galaxy-shell gx-shell" data-galaxy-shell>
-    <aside class="gx-sidebar gx-espresso-sidebar" aria-label="Workspace sidebar">
+    <aside class="gx-sidebar gx-ui-sidebar" aria-label="Workspace sidebar">
       <nav class="gx-sidebar-nav">
         <details class="gx-nav-group" open>
           <summary class="gx-nav-label">Workspace</summary>

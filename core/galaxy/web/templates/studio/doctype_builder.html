@@ -18,13 +18,21 @@
   </div>{% endif %}
 </header>
 
-<div class="studio-meta-strip" aria-label="Definition metadata summary">
-  <span class="studio-meta-pill {{ 'is-warn' if authority.source_owned else 'is-ok' }}">{{ "Source-owned" if authority.source_owned else "Site-owned" }} · {{ authority.source_app or "Site" }}</span>
-  <span class="studio-meta-pill">v<strong>{{ version.metadata_version or definition.metadata_version or 1 }}</strong></span>
-  <span class="studio-meta-pill">Fields: <strong data-metric-fields>{{ definition.fields|length }}</strong></span>
-  <span class="studio-meta-pill">Storage: <strong>{{ definition.storage_mode }}</strong></span>
-  <span class="studio-meta-pill">{{ "Class A activation" if is_new_definition else "Draft & Preview" }}</span>
-</div>
+<details class="gx-meta-toggle" data-meta-toggle>
+  <summary>
+    <span>Identity &amp; Metadata</span>
+    <small>v{{ version.metadata_version or definition.metadata_version or 1 }} · {{ definition.fields|length }} fields · Show / Hide ▾</small>
+  </summary>
+  <div class="gx-meta-body">
+    <div class="studio-meta-strip" aria-label="Definition metadata summary">
+      <span class="studio-meta-pill {{ 'is-warn' if authority.source_owned else 'is-ok' }}">{{ "Source-owned" if authority.source_owned else "Site-owned" }} · {{ authority.source_app or "Site" }}</span>
+      <span class="studio-meta-pill">v<strong>{{ version.metadata_version or definition.metadata_version or 1 }}</strong></span>
+      <span class="studio-meta-pill">Fields: <strong data-metric-fields>{{ definition.fields|length }}</strong></span>
+      <span class="studio-meta-pill">Storage: <strong>{{ definition.storage_mode }}</strong></span>
+      <span class="studio-meta-pill">{{ "Class A activation" if is_new_definition else "Draft & Preview" }}</span>
+    </div>
+  </div>
+</details>
 
 <div class="studio-authority" role="status" data-builder-authority>
   <span class="authority-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v5c0 4.5 2.8 8.1 7 10 4.2-1.9 7-5.5 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>

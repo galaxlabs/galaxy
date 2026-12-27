@@ -29,25 +29,52 @@
     </a>
     {% else %}
     <a class="btn btn-secondary" href="/studio/doctypes/{{ doctype.name|urlencode }}" data-view-schema>
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M18 13v6H5V6h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Open Builder
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M18 13v6H5V6h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Edit DocType
     </a>
     {% if mode == "view" and capabilities.write %}<a class="btn" href="/records/{{ doctype.name|urlencode }}/{{ record.name|urlencode }}/edit">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 5 5 5M6 18l1-4L16 5l3 3-9 9-4 1Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>Edit
     </a>{% endif %}
     {% endif %}
-    {% if mode == "view" and capabilities.delete %}<button class="btn btn-danger" type="button" data-delete-record>
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M8 10v8M12 10v8M16 10v8M7 7l1 14h8l1-14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Delete
-    </button>{% endif %}
+    <details class="gx-dropdown" data-form-menu>
+      <summary class="btn btn-secondary">Menu ▾</summary>
+      <div class="gx-dropdown-menu" role="menu">
+        {% if mode != "new" %}
+        <a href="/api/v1/print/{{ doctype.name|urlencode }}/{{ record.name|urlencode }}" target="_blank" rel="noopener" role="menuitem">Print (RTL)</a>
+        {% endif %}
+        <a href="/api/v1/export/{{ doctype.name|urlencode }}?fmt=json" role="menuitem">Export JSON</a>
+        <a href="/studio/doctypes/{{ doctype.name|urlencode }}" role="menuitem">Edit DocType</a>
+        <div class="gx-dropdown-sep"></div>
+        <button type="button" onclick="window.location.reload()" role="menuitem">Reload</button>
+      </div>
+    </details>
+    <details class="gx-dropdown" data-form-actions>
+      <summary class="btn btn-secondary">Actions ▾</summary>
+      <div class="gx-dropdown-menu" role="menu">
+        {% if capabilities.create %}<a href="/records/{{ doctype.name|urlencode }}/new" role="menuitem">New {{ doctype.label }}</a>{% endif %}
+        <button type="button" onclick="const m=document.querySelector('[data-meta-toggle]'); if(m){m.open=!m.open; m.scrollIntoView({behavior:'smooth',block:'nearest'});}" role="menuitem">Toggle Metadata</button>
+        {% if mode == "view" and capabilities.delete %}
+        <div class="gx-dropdown-sep"></div>
+        <button type="button" class="is-danger" data-delete-record role="menuitem">Delete</button>
+        {% endif %}
+      </div>
+    </details>
   </div>
 </header>
 
-<section class="record-summary" aria-labelledby="record-summary-title" data-record-summary>
-  <div class="summary-heading"><div><p class="eyebrow">Document context</p><h2 id="record-summary-title">Record summary</h2></div><span>{{ doctype.fields|rejectattr('category', 'equalto', 'layout')|list|length }} defined fields</span></div>
-  <dl class="summary-grid">
-    {% set summary = [('identity', 'Identity', doctype.name), ('table_name', 'Table', doctype.table_name), ('application', 'Application', doctype.application), ('module', 'Module', doctype.module), ('storage_mode', 'Storage', doctype.storage_mode), ('kind', 'Kind', doctype.kind), ('schema_version', 'Schema version', doctype.schema_version), ('metadata_version', 'Metadata version', doctype.metadata_version)] %}
-    {% for key, label, value in summary %}<div data-summary-field="{{ key }}"><dt>{{ label }}</dt><dd title="{{ value if value is not none and value != '' else 'Not set' }}">{{ value if value is not none and value != '' else 'Not set' }}</dd></div>{% endfor %}
-  </dl>
-</section>
+<details class="gx-meta-toggle" data-meta-toggle>
+  <summary>
+    <span>Identity &amp; Metadata</span>
+    <small>{{ doctype.fields|rejectattr('category', 'equalto', 'layout')|list|length }} fields · Show / Hide ▾</small>
+  </summary>
+  <div class="gx-meta-body">
+    <section class="record-summary" aria-labelledby="record-summary-title" data-record-summary>
+      <dl class="summary-grid">
+        {% set summary = [('identity', 'Identity', doctype.name), ('table_name', 'Table', doctype.table_name), ('application', 'Application', doctype.application), ('module', 'Module', doctype.module), ('storage_mode', 'Storage', doctype.storage_mode), ('kind', 'Kind', doctype.kind), ('schema_version', 'Schema version', doctype.schema_version), ('metadata_version', 'Metadata version', doctype.metadata_version)] %}
+        {% for key, label, value in summary %}<div data-summary-field="{{ key }}"><dt>{{ label }}</dt><dd title="{{ value if value is not none and value != '' else 'Not set' }}">{{ value if value is not none and value != '' else 'Not set' }}</dd></div>{% endfor %}
+      </dl>
+    </section>
+  </div>
+</details>
 
 {% if protected %}<div class="alert alert-info protected-notice" role="status">
   <span class="notice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span>
