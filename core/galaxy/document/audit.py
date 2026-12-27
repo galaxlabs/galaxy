@@ -19,6 +19,9 @@ _PERSISTED_EVENTS = {
     "after_update": "write",
     "after_archive": "archive",
     "after_delete": "delete",
+    "after_submit": "submit",
+    "after_cancel": "cancel",
+    "after_amend": "amend",
 }
 
 

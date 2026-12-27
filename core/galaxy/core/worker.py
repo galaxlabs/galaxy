@@ -44,12 +44,13 @@ def build_default_registry() -> WorkerRegistry:
     reg.register_job("audit_ping", lambda payload: {"pong": True, "echo": payload.get("echo")})
     for ev in (
         "document.create", "document.created",
-        "document.update", "document.updated",
+        "document.write", "document.update", "document.updated",
         "document.delete", "document.deleted",
         "document.archive", "document.archived",
         "document.submit", "document.submitted",
         "document.cancel", "document.cancelled",
         "document.amend", "document.amended",
+        "auth.login", "auth.logout",
     ):
         reg.register_event(ev, lambda payload: None)
     return reg
@@ -200,6 +201,15 @@ def drain_events(conn: Any, registry: WorkerRegistry, *, limit: int = 20) -> dic
         event_id = evt["id"]
         handler = registry.get_event(evt["event_type"])
         if handler is None:
+            conn.execute(
+                """
+                UPDATE "__Event Outbox"
+                SET status = 'skipped',
+                    last_error = 'no handler registered'
+                WHERE id = %s
+                """,
+                (event_id,),
+            )
             skipped += 1
             continue
         try:

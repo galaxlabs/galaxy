@@ -95,7 +95,7 @@ def test_bug_017_018_019_020_021_submit_cancel_amend_wired_end_to_end():
     assert "def submit(self," in service
     assert "def cancel(self," in service
     assert "def amend(self," in service
-    assert "Submitted {doctype} record cannot be edited" in service
+    assert "Submitted or cancelled {doctype} record cannot be edited" in service
     assert 'self._authorize(context, action, bundle, document=current)' in service
 
     deskdata = (ROOT / "galaxy" / "web" / "deskdata.py").read_text(encoding="utf-8")

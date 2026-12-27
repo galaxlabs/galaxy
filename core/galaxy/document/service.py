@@ -356,9 +356,9 @@ class DocumentService:
         with self.conn.transaction():
             current = self._get(context, bundle, identity, authorize=False, lock=True)
             self._authorize(context, "write", bundle, document=current)
-            if bool(bundle.doctype_properties.get("is_submittable")) and int(current.data.get("docstatus") or 0) == 1:
+            if bool(bundle.doctype_properties.get("is_submittable")) and int(current.data.get("docstatus") or 0) in (1, 2):
                 raise DocumentValidationError(
-                    f"Submitted {doctype} record cannot be edited. Cancel or amend it instead."
+                    f"Submitted or cancelled {doctype} record cannot be edited. Amend it to create a new draft."
                 )
             if expected_revision is not None and current.revision != expected_revision:
                 raise DocumentConflictError(
@@ -430,6 +430,10 @@ class DocumentService:
         with self.conn.transaction():
             current = self._get(context, bundle, identity, authorize=False, lock=True)
             self._authorize(context, "archive", bundle, document=current)
+            if bool(bundle.doctype_properties.get("is_submittable")) and int(current.data.get("docstatus") or 0) == 1:
+                raise DocumentValidationError(
+                    f"Submitted {doctype} record cannot be archived. Cancel it first."
+                )
             values = dict(patch)
             values["modified_at"] = self.clock()
             values["modified_by"] = context.principal or "system"
@@ -463,6 +467,8 @@ class DocumentService:
                 is_submittable=bool(bundle.doctype_properties.get("is_submittable")),
                 allow_amend=bool(bundle.doctype_properties.get("allow_amend", True)),
             )
+            mutable_data = dict(current.data)
+            self._run_lifecycle(f"before_{action}", doctype, mutable_data, context)
             values = {
                 k: v for k, v in plan.payload.items()
                 if k in physical
@@ -475,6 +481,7 @@ class DocumentService:
                 values["revision"] = current.revision + 1
             self._update_row(bundle, current.id or current.name, values, current.revision)
             result = self._get(context, bundle, current.id or current.name, authorize=False)
+            self._run_lifecycle(f"after_{action}", doctype, dict(result.data), context)
             self.audit.record(f"after_{action}", context=context, document=result)
             return result
 
@@ -522,6 +529,10 @@ class DocumentService:
         with self.conn.transaction():
             current = self._get(context, bundle, identity, authorize=False, lock=True)
             self._authorize(context, "delete", bundle, document=current)
+            if bool(bundle.doctype_properties.get("is_submittable")) and int(current.data.get("docstatus") or 0) == 1:
+                raise DocumentValidationError(
+                    f"Submitted {doctype} record cannot be deleted. Cancel it first."
+                )
             for field in bundle.fields:
                 if not field.is_child_table:
                     continue
