@@ -236,6 +236,13 @@ def create_app(cfg: SiteConfig, *, secret_key: str = _DEFAULT_DEV_SECRET) -> Sta
     ]
     app = Starlette(routes=routes, middleware=middleware)
     app.state.cfg = cfg
+    try:
+        from galaxy.app_runtime.hooks import discover_and_register_site_hooks
+
+        discover_and_register_site_hooks(cfg)
+    except Exception:
+        # Never block web startup on optional third-party app hook discovery
+        pass
     return app
 
 

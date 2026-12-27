@@ -79,3 +79,57 @@ def register_app_hooks(
                 counts["event_handlers"] += 1
 
     return counts
+
+
+_LOADED_HOOK_PATHS: set[Path] = set()
+
+
+def discover_and_register_site_hooks(
+    cfg: Any,
+    *,
+    lifecycle_registry: Any = None,
+    worker_registry: Any = None,
+    force: bool = False,
+) -> dict[str, int]:
+    """Discover installed app ``hooks.py`` files for ``cfg`` and register them once."""
+    totals = {"doc_events": 0, "whitelisted_methods": 0, "job_handlers": 0, "event_handlers": 0}
+    if lifecycle_registry is None:
+        from galaxy.model.lifecycle import lifecycle as _lifecycle
+
+        lifecycle_registry = _lifecycle
+
+    roots: list[Path] = []
+    for attr in ("apps_dir", "site_dir", "sites_dir"):
+        val = getattr(cfg, attr, None)
+        if not val:
+            continue
+        p = Path(val)
+        if attr == "apps_dir":
+            roots.append(p)
+        elif attr == "site_dir":
+            roots.append(p / "apps")
+        elif attr == "sites_dir":
+            roots.append(p.parent / "apps")
+
+    seen: set[Path] = set()
+    for apps_root in roots:
+        if not apps_root.is_dir():
+            continue
+        for child in sorted(apps_root.iterdir()):
+            if not child.is_dir():
+                continue
+            hooks_file = (child / "hooks.py").resolve()
+            if not hooks_file.is_file() or hooks_file in seen:
+                continue
+            seen.add(hooks_file)
+            if not force and hooks_file in _LOADED_HOOK_PATHS:
+                continue
+            counts = register_app_hooks(
+                child,
+                lifecycle_registry=lifecycle_registry,
+                worker_registry=worker_registry,
+            )
+            _LOADED_HOOK_PATHS.add(hooks_file)
+            for key, value in counts.items():
+                totals[key] += value
+    return totals

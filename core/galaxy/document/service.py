@@ -36,6 +36,36 @@ _CONTROLLED_SYSTEM_FIELDS = frozenset({
 })
 _DOCFIELD_ALIASES = {"unique": "unique_", "default": "default_value"}
 
+_INT_DEFAULT_TYPES = frozenset({"Int", "BigInt", "Rating", "Duration"})
+_FLOAT_DEFAULT_TYPES = frozenset({"Float", "Decimal", "Currency", "Percent"})
+_BOOL_DEFAULT_TYPES = frozenset({"Check", "Boolean"})
+
+
+def _parse_default_value(fieldtype: str, raw: Any) -> Any:
+    """Coerce string metadata defaults (e.g. '5' for Int) safely when creating records."""
+    if not isinstance(raw, str):
+        return raw
+    stripped = raw.strip()
+    if stripped == "":
+        return None
+    if fieldtype in _INT_DEFAULT_TYPES:
+        try:
+            return int(stripped)
+        except ValueError:
+            return raw
+    if fieldtype in _FLOAT_DEFAULT_TYPES:
+        try:
+            return float(stripped)
+        except ValueError:
+            return raw
+    if fieldtype in _BOOL_DEFAULT_TYPES:
+        low = stripped.lower()
+        if low in {"1", "true", "yes", "on"}:
+            return True
+        if low in {"0", "false", "no", "off"}:
+            return False
+    return raw
+
 
 class DocumentService:
     """Persist scalar documents and their child collections atomically."""
@@ -70,7 +100,7 @@ class DocumentService:
         self._reject_direct_child(bundle)
         self._authorize(context, "create", bundle)
         values = {
-            field.fieldname: thaw(field.default)
+            field.fieldname: _parse_default_value(field.fieldtype, thaw(field.default))
             for field in bundle.fields
             if field.creates_column and field.default is not None
             and field.fieldname not in _CONTROLLED_SYSTEM_FIELDS
@@ -514,7 +544,7 @@ class DocumentService:
             "id", "created_at", "created_by", "modified_at", "modified_by",
             "revision", "docstatus", "lifecycle_state", "is_archived",
         }
-        _child_drop_cols = _drop_cols | {"name", "parent", "parentfield", "parenttype"}
+        _child_drop_cols = _CONTROLLED_SYSTEM_FIELDS | {"name", "parent", "parentfield", "parenttype"}
         physical = self._physical(bundle)
         writable = set(self.policy.writable_fields(context, bundle))
         seed: dict[str, Any] = {}
@@ -667,7 +697,7 @@ class DocumentService:
             if name in source:
                 raw = source[name]
             elif creating and field.default is not None:
-                raw = thaw(field.default)
+                raw = _parse_default_value(field.fieldtype, thaw(field.default))
             else:
                 raw = None
             if field.is_system and name not in source:
