@@ -16,7 +16,7 @@
       <div class="gx-dropdown-menu" role="menu">
         <a href="/api/v1/export/{{ doctype.name|urlencode }}?fmt=csv" role="menuitem">Export CSV</a>
         <a href="/api/v1/export/{{ doctype.name|urlencode }}?fmt=json" role="menuitem">Export JSON</a>
-        <button type="button" onclick="window.print()" role="menuitem">Print {{ 'Report' if active_view == 'report' else 'View' }}</button>
+        <button type="button" data-print-page role="menuitem">Print {{ 'Report' if active_view == 'report' else 'View' }}</button>
         {% if active_view == 'report' %}
         <div class="gx-dropdown-sep"></div>
         <a href="/records/{{ doctype.name|urlencode }}?view=report" role="menuitem">Reset Report Filters</a>
@@ -31,7 +31,7 @@
         <a href="/api/v1/openapi.json" target="_blank" rel="noopener" role="menuitem">OpenAPI 3.1</a>
         <div class="gx-dropdown-sep"></div>
         <button type="button" data-open-kanban-dialog role="menuitem">Kanban Setup…</button>
-        <button type="button" onclick="window.location.reload()" role="menuitem">Reload</button>
+        <button type="button" data-reload-page role="menuitem">Reload</button>
       </div>
     </details>
     {% if capabilities.create %}<a class="btn" href="/records/{{ doctype.name|urlencode }}/new">
@@ -105,7 +105,7 @@
         <span style="background:#e5e7eb;border-radius:999px;padding:1px 7px;font-size:11px;">{{ col.count }}</span>
       </div>
       <div style="display:grid;gap:8px;">
-        {% for rec in col.items %}
+        {% for rec in col["items"] %}
         <a href="/records/{{ doctype.name|urlencode }}/{{ rec.name|urlencode }}" style="display:block;background:#fff;border:1px solid #e5e7eb;border-radius:7px;padding:8px 10px;text-decoration:none;color:#111827;font-size:12.5px;">
           <strong>{{ rec.get(identity_field) or rec.name }}</strong>
           <div style="font-size:11px;color:#6b7280;margin-top:2px;">{{ rec.name }}</div>
@@ -247,9 +247,15 @@
 </section>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/list-view.js?v=20261227d" defer></script>
+{% block scripts %}<script src="/static/list-view.js?v=20261227e" defer></script>
 <script>
 (() => {
+  document.querySelectorAll("[data-print-page]").forEach(btn => {
+    btn.addEventListener("click", () => { btn.closest("details")?.removeAttribute("open"); window.print(); });
+  });
+  document.querySelectorAll("[data-reload-page]").forEach(btn => {
+    btn.addEventListener("click", () => window.location.reload());
+  });
   const dlg = document.getElementById("gx-kanban-dialog");
   if (!dlg) return;
   document.querySelectorAll("[data-open-kanban-dialog]").forEach(btn => {

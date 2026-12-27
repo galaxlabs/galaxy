@@ -14,7 +14,7 @@ from galaxy.document.audit import PersistentAuditHook
 from galaxy.document.models import DocumentContext
 from galaxy.document.policy import RoleBasedAuthorizationPolicy
 from galaxy.document.service import DocumentService
-from galaxy.model.meta_service import MetaService
+from galaxy.model.meta_service import MetaContext, MetaService
 from galaxy.web.context import get_session_user
 
 CSRF_SESSION_KEY = "galaxy_csrf_token"
@@ -31,8 +31,18 @@ async def export_api(request: Request) -> Response:
     conn = connect_site(cfg)
     try:
         meta = MetaService(conn, cfg.identity)
-        service = DocumentService(conn, cfg.identity, meta, policy=RoleBasedAuthorizationPolicy(conn))
+        policy = RoleBasedAuthorizationPolicy(conn)
+        service = DocumentService(conn, cfg.identity, meta, policy=policy)
         try:
+            bundle = meta.get_meta(
+                MetaContext(cfg.identity.site_key, cfg.identity.fingerprint, principal=user),
+                doctype,
+            )
+            if not ctx.system and not policy.can(ctx, bundle, "export"):
+                return JSONResponse(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "Export permission required."}},
+                    status_code=403,
+                )
             filename, media_type, content = export_records(service, ctx, doctype, fmt=fmt)
         except KeyError:
             return JSONResponse({"success": False, "error": {"code": "NOT_FOUND"}}, status_code=404)
@@ -68,12 +78,22 @@ async def import_api(request: Request) -> Response:
     conn = connect_site(cfg)
     try:
         meta = MetaService(conn, cfg.identity)
+        policy = RoleBasedAuthorizationPolicy(conn)
         service = DocumentService(
             conn, cfg.identity, meta,
-            policy=RoleBasedAuthorizationPolicy(conn),
+            policy=policy,
             audit=PersistentAuditHook(conn, site_key=cfg.identity.site_key),
         )
         try:
+            bundle = meta.get_meta(
+                MetaContext(cfg.identity.site_key, cfg.identity.fingerprint, principal=user),
+                doctype,
+            )
+            if not ctx.system and not policy.can(ctx, bundle, "import"):
+                return JSONResponse(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "Import permission required."}},
+                    status_code=403,
+                )
             summary = import_records(service, ctx, doctype, fmt, body, dry_run=dry_run)
             if not dry_run:
                 conn.commit()
@@ -98,7 +118,10 @@ async def print_document_view(request: Request) -> Response:
         meta = MetaService(conn, cfg.identity)
         service = DocumentService(conn, cfg.identity, meta, policy=RoleBasedAuthorizationPolicy(conn))
         try:
-            bundle = meta.get_meta(doctype)
+            bundle = meta.get_meta(
+                MetaContext(cfg.identity.site_key, cfg.identity.fingerprint, principal=user),
+                doctype,
+            )
             doc = service.get(ctx, doctype, docname)
         except Exception:
             return JSONResponse({"success": False, "error": {"code": "NOT_FOUND"}}, status_code=404)
