@@ -206,8 +206,12 @@ def _selected_fields(request: Request, service: DocumentService, context: Docume
         ),
         doctype,
     )
+    from galaxy.core.decorators import resolve_allowed_api_fields
+
     readable = set(service.policy.readable_fields(context, bundle))
-    unknown = [name for name in names if name not in readable or name not in bundle.field_map]
+    api_allowed = set(resolve_allowed_api_fields(bundle, "list"))
+    effective = readable & api_allowed
+    unknown = [name for name in names if name not in effective or name not in bundle.field_map]
     if unknown:
         raise APIRequestError(f"unknown or unreadable fields: {unknown}")
     return names
