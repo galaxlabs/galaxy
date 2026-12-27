@@ -129,9 +129,10 @@ class MySQLDialect(GalaxyDialect):
                 raise DialectError(f"no MySQL type for {col['logical_type']!r}")
             name = self.quote_identifier(self.normalize_identifier(col["name"]))
             fragment = f"{name} {physical}"
-            if not col.get("nullable", True):
+            is_nullable = col.get("nullable", True)
+            if not is_nullable:
                 fragment += " NOT NULL"
-            if "default" in col and (col["default"] is not None or nullable):
+            if "default" in col and (col["default"] is not None or is_nullable):
                 fragment += f" DEFAULT {self.compile_default(col['default'])}"
             col_defs.append(fragment)
         body = ",\n    ".join(col_defs)

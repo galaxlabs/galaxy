@@ -579,6 +579,25 @@ def cmd_stop(args) -> int:
     return 0 if stopped else 1
 
 
+def cmd_worker(args) -> int:
+    """Drain __Job and __Event Outbox queues for a site."""
+    from galaxy.core.worker import WorkerRegistry, run_loop, run_once
+
+    cfg = _load_cfg(args)
+    registry = WorkerRegistry()
+    if args.once:
+        conn = connect_site(cfg)
+        try:
+            summary = run_once(conn, registry)
+        finally:
+            conn.close()
+        print(json.dumps(summary, indent=2))
+        return 0
+    print(f"galaxy worker started for site={cfg.site_name} (poll={args.poll_interval}s)")
+    run_loop(lambda: connect_site(cfg), registry, poll_interval=args.poll_interval)
+    return 0
+
+
 def cmd_reset_password(args) -> int:
     import getpass
 
@@ -773,6 +792,14 @@ def main(argv: list[str] | None = None) -> int:
     p_reset.add_argument("password", nargs="?", default=None,
                          help="optional; prompts interactively if omitted")
     p_reset.set_defaults(func=cmd_reset_password)
+
+    p_worker = sub.add_parser("worker", parents=[common],
+                              help="drain __Job and __Event Outbox queues")
+    p_worker.add_argument("--once", action="store_true",
+                          help="process one batch and exit")
+    p_worker.add_argument("--poll-interval", type=float, default=2.0,
+                          help="seconds between polls in daemon mode")
+    p_worker.set_defaults(func=cmd_worker)
 
     args = parser.parse_args(argv)
     try:
