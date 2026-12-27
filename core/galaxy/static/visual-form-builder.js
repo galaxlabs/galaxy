@@ -17,36 +17,49 @@
     {
       name: "Basic",
       items: [
-        { type: "Data", label: "Data", icon: "Aa" },
-        { type: "Text", label: "Text", icon: "¶" },
-        { type: "Small Text", label: "Small Text", icon: "≡" },
-        { type: "Text Editor", label: "Text Editor", icon: "T" },
-        { type: "Int", label: "Int", icon: "#" },
-        { type: "Float", label: "Float", icon: "1.5" },
-        { type: "Currency", label: "Currency", icon: "$" },
-        { type: "Percent", label: "Percent", icon: "%" },
+        { type: "BigInt", label: "BigInt", icon: "##" },
         { type: "Check", label: "Check", icon: "☑" },
-        { type: "Select", label: "Select", icon: "▾" },
+        { type: "Currency", label: "Currency", icon: "$" },
+        { type: "Data", label: "Data", icon: "Aa" },
         { type: "Date", label: "Date", icon: "◷" },
         { type: "Datetime", label: "Datetime", icon: "◴" },
+        { type: "Decimal", label: "Decimal", icon: "1.0" },
+        { type: "Duration", label: "Duration", icon: "⌛" },
+        { type: "Email", label: "Email", icon: "@" },
+        { type: "Float", label: "Float", icon: "1.5" },
+        { type: "Int", label: "Int", icon: "#" },
+        { type: "Long Text", label: "Long Text", icon: "¶¶" },
+        { type: "Markdown", label: "Markdown", icon: "M↓" },
+        { type: "Percent", label: "Percent", icon: "%" },
+        { type: "Phone", label: "Phone", icon: "☎" },
+        { type: "Select", label: "Select", icon: "▾" },
+        { type: "Small Text", label: "Small Text", icon: "≡" },
+        { type: "Text", label: "Text", icon: "¶" },
         { type: "Time", label: "Time", icon: "⏱" },
+        { type: "URL", label: "URL", icon: "🔗" },
       ],
     },
     {
       name: "Relation & Advanced",
       items: [
-        { type: "Link", label: "Link", icon: "↗" },
-        { type: "Dynamic Link", label: "Dynamic Link", icon: "⇄" },
-        { type: "Table", label: "Table", icon: "⊞" },
-        { type: "Table MultiSelect", label: "MultiSelect Table", icon: "⊟" },
         { type: "Attach", label: "Attach", icon: "📎" },
         { type: "Attach Image", label: "Image", icon: "▣" },
-        { type: "Color", label: "Color", icon: "◉" },
+        { type: "Button", label: "Button", icon: "▢" },
         { type: "Code", label: "Code", icon: "</>" },
+        { type: "Color", label: "Color", icon: "◉" },
+        { type: "Dynamic Link", label: "Dynamic Link", icon: "⇄" },
+        { type: "Fold", label: "Fold", icon: "⌄" },
+        { type: "Heading", label: "Heading", icon: "H" },
+        { type: "HTML", label: "HTML", icon: "⟨⟩" },
+        { type: "Image Display", label: "Image Display", icon: "🖼" },
         { type: "JSON", label: "JSON", icon: "{}" },
-        { type: "Password", label: "Password", icon: "••" },
+        { type: "Link", label: "Link", icon: "↗" },
+        { type: "Multi Select", label: "Multi Select", icon: "☑+" },
         { type: "Rating", label: "Rating", icon: "★" },
-        { type: "Read Only", label: "Read Only", icon: "◎" },
+        { type: "Secret", label: "Secret", icon: "••" },
+        { type: "Spacer", label: "Spacer", icon: "↔" },
+        { type: "Table", label: "Table", icon: "⊞" },
+        { type: "Table MultiSelect", label: "MultiSelect Table", icon: "⊟" },
       ],
     },
   ];
@@ -246,7 +259,15 @@
       read_only: false,
       hidden: false,
       in_list_view: false,
-      in_filter: false,
+      filterable: false,
+      searchable: false,
+      sortable: false,
+      api_get: true,
+      api_list: true,
+      api_post: true,
+      api_patch: true,
+      api_export: true,
+      api_import: true,
     };
   }
 
@@ -596,6 +617,16 @@
               : ""
           }
           ${
+            ft === "Link" || ft === "Dynamic Link"
+              ? `<label class="vfb-prop"><span>Relation Target (DocType)</span><input type="text" data-vfb-prop="relation_target" value="${escapeHtml(field.relation_target)}" placeholder="Target DocType" /></label>`
+              : ""
+          }
+          ${
+            ft === "Dynamic Link"
+              ? `<label class="vfb-prop"><span>Dynamic Link Source Field</span><input type="text" data-vfb-prop="dynamic_link_source" value="${escapeHtml(field.dynamic_link_source)}" placeholder="e.g. ref_doctype" /></label>`
+              : ""
+          }
+          ${
             CHILD_TYPES.has(ft)
               ? `<label class="vfb-prop"><span>Child DocType</span><input type="text" data-vfb-prop="child_doctype" value="${escapeHtml(field.child_doctype)}" /></label>`
               : ""
@@ -607,7 +638,8 @@
           }
           ${
             showPrecision
-              ? `<label class="vfb-prop"><span>Precision</span><input type="number" min="0" max="9" data-vfb-prop="precision" value="${escapeHtml(field.precision)}" placeholder="Decimal places" /></label>`
+              ? `<label class="vfb-prop"><span>Precision</span><input type="number" min="0" max="18" data-vfb-prop="precision" value="${escapeHtml(field.precision)}" placeholder="Total digits" /></label>
+                 <label class="vfb-prop"><span>Scale</span><input type="number" min="0" max="9" data-vfb-prop="scale" value="${escapeHtml(field.scale)}" placeholder="Decimal places" /></label>`
               : ""
           }
           <label class="vfb-prop">
@@ -615,18 +647,27 @@
             <input type="text" data-vfb-prop="default" value="${escapeHtml(field.default)}" />
           </label>
           <label class="vfb-prop">
-            <span>Description / Help</span>
+            <span>Description</span>
             <textarea rows="2" data-vfb-prop="description">${escapeHtml(field.description)}</textarea>
+          </label>
+          <label class="vfb-prop">
+            <span>Help Text</span>
+            <input type="text" data-vfb-prop="help_text" value="${escapeHtml(field.help_text)}" placeholder="Extended guidance text" />
           </label>
           <div class="vfb-prop-checks">
             <label><input type="checkbox" data-vfb-prop="required" ${field.required ? "checked" : ""} /> Required</label>
+            <label><input type="checkbox" data-vfb-prop="nullable" ${field.nullable !== false ? "checked" : ""} /> Nullable</label>
             <label><input type="checkbox" data-vfb-prop="unique" ${field.unique ? "checked" : ""} /> Unique</label>
+            <label><input type="checkbox" data-vfb-prop="indexed" ${field.indexed ? "checked" : ""} /> Indexed</label>
+            <label><input type="checkbox" data-vfb-prop="immutable" ${field.immutable ? "checked" : ""} /> Immutable</label>
             <label><input type="checkbox" data-vfb-prop="read_only" ${field.read_only ? "checked" : ""} /> Read Only</label>
             <label><input type="checkbox" data-vfb-prop="hidden" ${field.hidden ? "checked" : ""} /> Hidden</label>
             <label><input type="checkbox" data-vfb-prop="bold" ${field.bold ? "checked" : ""} /> Bold</label>
             <label><input type="checkbox" data-vfb-prop="in_list_view" ${field.in_list_view ? "checked" : ""} /> In List View</label>
             <label><input type="checkbox" data-vfb-prop="in_standard_filter" ${field.in_standard_filter ? "checked" : ""} /> Standard Filter</label>
-            <label><input type="checkbox" data-vfb-prop="in_filter" ${field.in_filter ? "checked" : ""} /> In Filter</label>
+            <label><input type="checkbox" data-vfb-prop="filterable" ${field.filterable ? "checked" : ""} /> Filterable</label>
+            <label><input type="checkbox" data-vfb-prop="searchable" ${field.searchable ? "checked" : ""} /> Searchable</label>
+            <label><input type="checkbox" data-vfb-prop="sortable" ${field.sortable ? "checked" : ""} /> Sortable</label>
             ${showGlobalSearch ? `<label><input type="checkbox" data-vfb-prop="in_global_search" ${field.in_global_search ? "checked" : ""} /> Global Search</label>` : ""}
             ${showQuickEntry ? `<label><input type="checkbox" data-vfb-prop="allow_in_quick_entry" ${field.allow_in_quick_entry ? "checked" : ""} /> Quick Entry</label>` : ""}
             ${showTranslatable ? `<label><input type="checkbox" data-vfb-prop="translatable" ${field.translatable ? "checked" : ""} /> Translatable</label>` : ""}
@@ -638,6 +679,41 @@
             <label><input type="checkbox" data-vfb-prop="report_hide" ${field.report_hide ? "checked" : ""} /> Report Hide</label>
             <label><input type="checkbox" data-vfb-prop="allow_on_submit" ${field.allow_on_submit ? "checked" : ""} /> Allow on Submit</label>
           </div>
+          <details class="gx-df-group" style="margin-block:6px;" open>
+            <summary style="cursor:pointer;font-size:11.5px;font-weight:700;">API Exposure (Per-Field)</summary>
+            <div class="vfb-prop-checks" style="padding-block-start:6px;">
+              <label><input type="checkbox" data-vfb-prop="api_get" ${field.api_get !== false ? "checked" : ""} /> GET</label>
+              <label><input type="checkbox" data-vfb-prop="api_list" ${field.api_list !== false ? "checked" : ""} /> LIST</label>
+              <label><input type="checkbox" data-vfb-prop="api_post" ${field.api_post !== false ? "checked" : ""} /> POST</label>
+              <label><input type="checkbox" data-vfb-prop="api_patch" ${field.api_patch !== false ? "checked" : ""} /> PATCH/PUT</label>
+              <label><input type="checkbox" data-vfb-prop="api_export" ${field.api_export !== false ? "checked" : ""} /> EXPORT</label>
+              <label><input type="checkbox" data-vfb-prop="api_import" ${field.api_import !== false ? "checked" : ""} /> IMPORT</label>
+            </div>
+          </details>
+          <details class="gx-df-group" style="margin-block:6px;">
+            <summary style="cursor:pointer;font-size:11.5px;font-weight:700;">Security &amp; Permissions</summary>
+            <div style="display:grid;gap:6px;padding-block-start:6px;">
+              <label><input type="checkbox" data-vfb-prop="sensitive" ${field.sensitive ? "checked" : ""} /> Sensitive (hide from API/export)</label>
+              <label class="vfb-prop"><span>Permission Level</span>
+                <select data-vfb-prop="permission_level">
+                  <option value="read" ${field.permission_level === "read" || !field.permission_level ? "selected" : ""}>read</option>
+                  <option value="write" ${field.permission_level === "write" ? "selected" : ""}>write</option>
+                  <option value="admin" ${field.permission_level === "admin" ? "selected" : ""}>admin</option>
+                </select>
+              </label>
+              <label class="vfb-prop"><span>Masking Policy</span><input type="text" data-vfb-prop="masking_policy" value="${escapeHtml(field.masking_policy)}" placeholder="partial / email / phone / full" /></label>
+            </div>
+          </details>
+          <details class="gx-df-group" style="margin-block:6px;">
+            <summary style="cursor:pointer;font-size:11.5px;font-weight:700;">Layout &amp; Conditions</summary>
+            <div style="display:grid;gap:6px;padding-block-start:6px;">
+              <label class="vfb-prop"><span>Width</span><input type="text" data-vfb-prop="width" value="${escapeHtml(field.width)}" placeholder="e.g. 120px / 50%" /></label>
+              <label class="vfb-prop"><span>Columns</span><input type="number" min="1" max="12" data-vfb-prop="columns" value="${escapeHtml(field.columns)}" /></label>
+              <label class="vfb-prop"><span>Visible When</span><input type="text" data-vfb-prop="visible_when" value="${escapeHtml(field.visible_when)}" /></label>
+              <label class="vfb-prop"><span>Required When</span><input type="text" data-vfb-prop="required_when" value="${escapeHtml(field.required_when)}" /></label>
+              <label class="vfb-prop"><span>Read Only When</span><input type="text" data-vfb-prop="read_only_when" value="${escapeHtml(field.read_only_when)}" /></label>
+            </div>
+          </details>
           <label class="vfb-prop">
             <span>Placeholder</span>
             <input type="text" data-vfb-prop="placeholder" value="${escapeHtml(field.placeholder)}" placeholder="Hint text shown in input" />

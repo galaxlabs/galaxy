@@ -8,6 +8,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 import galaxy
+from galaxy.core.decorators import resolve_allowed_api_fields
 from galaxy.database import connect_site
 from galaxy.model.meta_service import MetaService
 from galaxy.web.context import get_session_user
@@ -81,8 +82,12 @@ def build_openapi_spec(meta: MetaService, *, site_name: str) -> dict[str, Any]:
             continue
         props: dict[str, Any] = {}
         required: list[str] = []
+        allowed_get = set(resolve_allowed_api_fields(bundle, "get"))
+        allowed_list = resolve_allowed_api_fields(bundle, "list")
+        allowed_post = resolve_allowed_api_fields(bundle, "post")
+        allowed_patch = resolve_allowed_api_fields(bundle, "patch")
         for field in bundle.fields:
-            if field.is_layout or field.sensitive or field.hidden:
+            if field.fieldname not in allowed_get:
                 continue
             schema = dict(_FIELDTYPE_TO_JSON_SCHEMA.get(field.fieldtype, {"type": "string"}))
             if field.label:
@@ -96,7 +101,16 @@ def build_openapi_spec(meta: MetaService, *, site_name: str) -> dict[str, Any]:
                 required.append(field.fieldname)
 
         schema_name = bundle.doctype.replace(" ", "_")
-        obj_schema: dict[str, Any] = {"type": "object", "properties": props}
+        obj_schema: dict[str, Any] = {
+            "type": "object",
+            "properties": props,
+            "x-api-fields": {
+                "get": sorted(allowed_get),
+                "list": allowed_list,
+                "post": allowed_post,
+                "patch": allowed_patch,
+            },
+        }
         if required:
             obj_schema["required"] = required
         schemas[schema_name] = obj_schema

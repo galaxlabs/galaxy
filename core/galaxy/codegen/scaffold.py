@@ -8,6 +8,9 @@ Creates a predictable, per-app folder tree:
       __init__.py
       app.json
       modules.txt
+      api/
+        __init__.py
+        <doctype_slug>.py
       <module_slug>/
         __init__.py
         doctype/
@@ -27,6 +30,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from galaxy.core.decorators import resolve_allowed_api_fields
 from galaxy.model.compiler import CompiledMetaBundle
 
 
@@ -123,6 +127,18 @@ requires-python = ">=3.11"
     _write_once(mod_dir / "__init__.py", f'"""{mod_name} module."""\n')
     _write_once(dt_root / "__init__.py", "")
 
+    api_dir = pkg_dir / "api"
+    api_dir.mkdir(parents=True, exist_ok=True)
+    _write_once(
+        api_dir / "__init__.py",
+        f'''"""API registry for {app_name} (auto-generated stubs live in this folder)."""
+
+from __future__ import annotations
+
+REGISTERED_APIS: dict[str, dict] = {{}}
+''',
+    )
+
     return {
         "app_name": app_name,
         "app_slug": app_slug,
@@ -130,6 +146,7 @@ requires-python = ">=3.11"
         "module_slug": mod_slug,
         "app_dir": str(app_root),
         "module_dir": str(mod_dir),
+        "api_dir": str(api_dir),
         "created_files": created,
     }
 
@@ -241,9 +258,65 @@ def test_{dt_slug}_placeholder():
         )
         written.append(str(test_path))
 
+    # Generate per-DocType API module inside <app>/api/ and register it
+    api_dir = Path(app_info["api_dir"])
+    api_file = api_dir / f"{dt_slug}.py"
+    get_fields = resolve_allowed_api_fields(bundle, "get")
+    list_fields = resolve_allowed_api_fields(bundle, "list")
+    post_fields = resolve_allowed_api_fields(bundle, "post")
+    patch_fields = resolve_allowed_api_fields(bundle, "patch")
+    api_file.write_text(
+        f'''"""Auto-generated API handlers for {bundle.doctype} (edit via Builder / UI permissions)."""
+
+from __future__ import annotations
+
+from galaxy.core.decorators import whitelist
+
+DOCTYPE = {bundle.doctype!r}
+GET_FIELDS = {get_fields!r}
+LIST_FIELDS = {list_fields!r}
+POST_FIELDS = {post_fields!r}
+PATCH_FIELDS = {patch_fields!r}
+
+
+@whitelist(methods=("GET",), allow_guest=False, permission="read", allowed_fields=LIST_FIELDS)
+def list_{dt_slug}(context: dict, params: dict | None = None) -> dict:
+    return {{"doctype": DOCTYPE, "allowed_fields": LIST_FIELDS, "params": params or {{}}}}
+
+
+@whitelist(methods=("GET",), allow_guest=False, permission="read", allowed_fields=GET_FIELDS)
+def get_{dt_slug}(context: dict, docname: str) -> dict:
+    return {{"doctype": DOCTYPE, "name": docname, "allowed_fields": GET_FIELDS}}
+
+
+@whitelist(methods=("POST",), allow_guest=False, permission="create", allowed_fields=POST_FIELDS)
+def create_{dt_slug}(context: dict, payload: dict) -> dict:
+    return {{"doctype": DOCTYPE, "allowed_fields": POST_FIELDS}}
+
+
+@whitelist(methods=("PATCH", "PUT"), allow_guest=False, permission="write", allowed_fields=PATCH_FIELDS)
+def update_{dt_slug}(context: dict, docname: str, payload: dict) -> dict:
+    return {{"doctype": DOCTYPE, "name": docname, "allowed_fields": PATCH_FIELDS}}
+
+
+@whitelist(methods=("DELETE",), allow_guest=False, permission="delete", allowed_fields=())
+def delete_{dt_slug}(context: dict, docname: str) -> dict:
+    return {{"doctype": DOCTYPE, "name": docname, "deleted": True}}
+''',
+        encoding="utf-8",
+    )
+    written.append(str(api_file))
+
+    api_init = api_dir / "__init__.py"
+    reg_line = f'REGISTERED_APIS[{bundle.doctype!r}] = {{"module": ".{dt_slug}", "methods": ["GET", "POST", "PUT", "PATCH", "DELETE"]}}'
+    init_text = api_init.read_text(encoding="utf-8") if api_init.exists() else "REGISTERED_APIS: dict[str, dict] = {}\n"
+    if f"REGISTERED_APIS[{bundle.doctype!r}]" not in init_text:
+        api_init.write_text(init_text.rstrip() + "\n" + reg_line + "\n", encoding="utf-8")
+
     return {
         "doctype": bundle.doctype,
         "doctype_slug": dt_slug,
         "doctype_dir": str(dt_dir),
+        "api_file": str(api_file),
         "written_files": written,
     }
