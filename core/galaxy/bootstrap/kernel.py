@@ -1098,6 +1098,41 @@ KERNEL_MIGRATIONS: list[tuple[int, str, str]] = [
             ADD COLUMN IF NOT EXISTS is_virtual BOOLEAN NOT NULL DEFAULT FALSE;
         """,
     ),
+    (
+        17,
+        "api_tokens_and_error_log_tables",
+        """
+        CREATE TABLE IF NOT EXISTS "__API Token" (
+            id UUID PRIMARY KEY,
+            name TEXT UNIQUE,
+            user_name VARCHAR(140) NOT NULL,
+            label VARCHAR(140) NOT NULL DEFAULT '',
+            token_hash VARCHAR(64) NOT NULL UNIQUE,
+            scopes TEXT NOT NULL DEFAULT '*',
+            enabled BOOLEAN NOT NULL DEFAULT TRUE,
+            last_used_at TIMESTAMPTZ,
+            expires_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS "idx_api_token_user"
+            ON "__API Token" (user_name, enabled);
+
+        CREATE TABLE IF NOT EXISTS "__Error Log" (
+            id UUID PRIMARY KEY,
+            name TEXT UNIQUE,
+            request_id VARCHAR(100),
+            method VARCHAR(16),
+            path TEXT,
+            principal VARCHAR(140),
+            error_type VARCHAR(140),
+            message TEXT,
+            traceback TEXT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS "idx_error_log_req"
+            ON "__Error Log" (request_id, created_at);
+        """,
+    ),
 ]
 
 

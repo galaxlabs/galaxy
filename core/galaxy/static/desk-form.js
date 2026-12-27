@@ -525,7 +525,11 @@
         );
         const result = await response.json();
         if (!response.ok) throw new Error(result.error?.message || `Action ${action} failed.`);
-        window.location.reload();
+        if (result.data?.redirect_url) {
+          window.location.assign(result.data.redirect_url);
+        } else {
+          window.location.reload();
+        }
       } catch (err) {
         showError(err.message);
       }

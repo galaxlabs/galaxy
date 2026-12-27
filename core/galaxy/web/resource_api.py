@@ -93,12 +93,29 @@ def _csrf_token(request: Request) -> str:
 
 def _guard(request: Request, *, mutate: bool = False) -> str | Response:
     user = get_session_user(request)
+    bearer_auth = False
+    if not user:
+        auth_header = request.headers.get("authorization") or ""
+        if auth_header.startswith("Bearer "):
+            raw_token = auth_header[7:].strip()
+            from galaxy.core.api_tokens import verify_api_token
+
+            conn = None
+            try:
+                conn = connect_site(request.app.state.cfg)
+                user = verify_api_token(conn, raw_token)
+                bearer_auth = bool(user)
+            except Exception:
+                user = None
+            finally:
+                if conn is not None:
+                    conn.close()
     if not user:
         return _error(request, 401, "UNAUTHENTICATED", "Authentication is required.")
     rate_error = _rate_limit(request, user, limit=120 if mutate else 300)
     if rate_error is not None:
         return rate_error
-    if mutate:
+    if mutate and not bearer_auth:
         expected = request.session.get(CSRF_SESSION_KEY)
         supplied = request.headers.get("x-csrf-token")
         if not isinstance(expected, str) or not isinstance(supplied, str) or not secrets.compare_digest(
@@ -255,9 +272,33 @@ def _list_query(request: Request) -> dict[str, Any]:
     }
 
 
+class _PooledConnProxy:
+    """Thin proxy returning borrowed psycopg connection back to SiteConnectionPool on .close()."""
+
+    def __init__(self, pool, conn):
+        self._pool = pool
+        self._conn = conn
+        self._closed = False
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+    def close(self):
+        if not self._closed:
+            self._closed = True
+            self._pool.release(self._conn)
+
+
 def _services(request: Request):
-    conn = connect_site(request.app.state.cfg)
-    identity = request.app.state.cfg.identity
+    from galaxy.database.pool import get_site_pool
+
+    cfg = request.app.state.cfg
+    try:
+        pool = get_site_pool(cfg)
+        conn = _PooledConnProxy(pool, pool.acquire())
+    except Exception:
+        conn = connect_site(cfg)
+    identity = cfg.identity
     meta = MetaService(conn, identity)
     service = DocumentService(
         conn,
@@ -447,9 +488,11 @@ async def unsupported_action(request: Request):
             updated = service.cancel(context, doctype, identity)
             conn.commit()
             return _success(request, {"action": "cancel", "document": updated.to_dict()})
-        draft_seed = service.amend(context, doctype, identity)
+        amend_res = service.amend(context, doctype, identity)
         conn.commit()
-        return _success(request, {"action": "amend", "draft_seed": draft_seed})
+        if isinstance(amend_res, dict) and "document" in amend_res:
+            return _success(request, amend_res)
+        return _success(request, {"action": "amend", "draft_seed": amend_res})
     except LifecycleTransitionError as exc:
         if conn is not None:
             conn.rollback()
@@ -481,4 +524,42 @@ def _exception_response(request: Request, exc: Exception):
     sqlstate = getattr(exc, "sqlstate", None) or getattr(getattr(exc, "__cause__", None), "sqlstate", None)
     if sqlstate == "23505" or exc.__class__.__name__ == "UniqueViolation":
         return _error(request, 409, "DUPLICATE_NAME", "A record with this name already exists.")
+    _record_error_log(request, exc)
     return _error(request, 500, "INTERNAL_ERROR", "The request could not be completed.")
+
+
+def _record_error_log(request: Request, exc: Exception) -> None:
+    """Best-effort persist unhandled exceptions to __Error Log (CORE-22)."""
+    import traceback as _tb
+
+    cfg = getattr(getattr(request, "app", None), "state", None)
+    cfg = getattr(cfg, "cfg", None)
+    if cfg is None:
+        return
+    conn = None
+    try:
+        conn = connect_site(cfg)
+        eid = uuid.uuid4().hex
+        req_id = _request_id(request)
+        principal = get_session_user(request) or "Guest"
+        conn.execute(
+            'INSERT INTO "__Error Log" (id, name, request_id, method, path, principal, error_type, message, traceback) '
+            'VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)',
+            (
+                str(uuid.uuid4()),
+                f"ERR-{eid[:12]}",
+                req_id,
+                getattr(request, "method", None),
+                str(getattr(getattr(request, "url", None), "path", ""))[:500],
+                principal,
+                exc.__class__.__name__[:140],
+                str(exc)[:2000],
+                "".join(_tb.format_exception(type(exc), exc, exc.__traceback__))[:10000],
+            ),
+        )
+        conn.commit()
+    except Exception:
+        pass
+    finally:
+        if conn is not None:
+            conn.close()

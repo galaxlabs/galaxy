@@ -494,12 +494,13 @@ class DocumentService:
         return self._transition_docstatus(context, doctype, identity, "cancel")
 
     def amend(self, context: DocumentContext, doctype: str, identity: Any) -> dict[str, Any]:
-        """Authorize and produce a Draft clone seed from a Cancelled (docstatus=2) document."""
+        """Authorize and create a real Draft clone from a Cancelled (docstatus=2) document."""
         from galaxy.core.lifecycle_actions import plan_lifecycle_transition
 
         bundle = self._bundle(context, doctype)
         self._reject_direct_child(bundle)
         self._authorize(context, "amend", bundle)
+        self._authorize(context, "create", bundle)
         current = self._get(context, bundle, identity, authorize=False)
         self._authorize(context, "amend", bundle, document=current)
         plan = plan_lifecycle_transition(
@@ -508,7 +509,26 @@ class DocumentService:
             is_submittable=bool(bundle.doctype_properties.get("is_submittable")),
             allow_amend=bool(bundle.doctype_properties.get("allow_amend", True)),
         )
-        return dict(plan.payload)
+        # Build clean writable clone payload (dropping immutable system columns)
+        writable = set(self.policy.writable_fields(context, bundle))
+        seed: dict[str, Any] = {}
+        for k, v in current.data.items():
+            if k in {"id", "created_at", "created_by", "modified_at", "modified_by", "revision", "docstatus", "lifecycle_state", "is_archived"}:
+                continue
+            if k == "name":
+                seed["name"] = f"{current.name}-1"
+                continue
+            if k in writable or k in bundle.field_map and bundle.field_map[k].is_child_table:
+                seed[k] = v
+        created = self.create(context, doctype, seed)
+        self.audit.record("after_amend", context=context, document=created)
+        return {
+            "action": "amend",
+            "document": created.to_dict(),
+            "amended_from": current.name,
+            "draft_seed": dict(plan.payload),
+            "redirect_url": f"/records/{doctype}/{created.name}",
+        }
 
     def delete(
         self,
