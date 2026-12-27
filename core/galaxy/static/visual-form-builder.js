@@ -502,6 +502,20 @@
     `;
   }
 
+  const RESERVED_FIELDNAMES = new Set([
+    "id", "owner", "created_at", "created_by", "modified_at",
+    "modified_by", "revision", "lifecycle_state", "docstatus", "is_archived",
+    "parent_id", "parent_doctype", "parent_field", "idx",
+  ]);
+  const AUTO_FIELDNAME_RE = /^new_[a-z0-9_]+$/;
+  const slugifyFieldname = (label) =>
+    String(label || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .replace(/^(\d)/, "f_$1");
+
   function renderInspector() {
     const field = state.fields.find((f) => f._uid === state.selectedUid);
     if (!field) {
@@ -515,13 +529,9 @@
     }
     const isLayout = ["Tab Break", "Section Break", "Column Break"].includes(field.fieldtype);
     const ft = field.fieldtype;
-    const RESERVED_FIELDNAMES = new Set([
-      "id", "name", "owner", "created_at", "created_by", "modified_at",
-      "modified_by", "revision", "lifecycle_state", "docstatus", "is_archived",
-      "parent_id", "parent_doctype", "parent_field", "idx", "doctype",
-      "parent", "parentfield", "parenttype",
-    ]);
-    const isReserved = !isLayout && RESERVED_FIELDNAMES.has((field.fieldname || "").trim().toLowerCase());
+    const fnameLower = (field.fieldname || "").trim().toLowerCase();
+    const isReserved = !isLayout && RESERVED_FIELDNAMES.has(fnameLower);
+    const isBusinessName = !isLayout && fnameLower === "name";
     const showLength = ["Data", "Link", "Dynamic Link", "Password", "Select", "Read Only", "Attach", "Attach Image", "Int", "Float", "Currency", "Percent"].includes(ft);
     const showPrecision = ["Float", "Currency", "Percent"].includes(ft);
     const showTranslatable = ["Data", "Select", "Text", "Small Text", "Text Editor"].includes(ft);
@@ -550,6 +560,7 @@
           <span>Fieldname</span>
           <input type="text" data-vfb-prop="fieldname" value="${escapeHtml(field.fieldname)}" />
           <small data-vfb-reserved-warn style="color:#b91c1c;font-weight:600;${isReserved ? "" : "display:none;"}">⚠ Reserved system name — choose a different fieldname.</small>
+          <small data-vfb-name-note style="color:#1d4ed8;font-weight:500;${isBusinessName ? "" : "display:none;"}">ℹ Business identity field (must stay Data and non-sensitive).</small>
         </label>
         <label class="vfb-prop">
           <span>Field type</span>
@@ -802,7 +813,19 @@
     const field = state.fields.find((f) => f._uid === state.selectedUid);
     if (!field) return;
     const key = propEl.dataset.vfbProp;
+    const prevValue = field[key];
     field[key] = propEl.type === "checkbox" ? propEl.checked : propEl.value;
+    if (key === "label" && !["Tab Break", "Section Break", "Column Break"].includes(field.fieldtype)) {
+      const curFn = String(field.fieldname || "");
+      if (!curFn || AUTO_FIELDNAME_RE.test(curFn) || curFn === slugifyFieldname(prevValue)) {
+        const nextFn = slugifyFieldname(field.label);
+        if (nextFn) {
+          field.fieldname = nextFn;
+          const fnInput = root.querySelector('[data-vfb-prop="fieldname"]');
+          if (fnInput) fnInput.value = nextFn;
+        }
+      }
+    }
     syncToGrid();
     // Re-render canvas only on label/checkbox/type change so input keeps focus
     if (propEl.type === "checkbox" || key === "fieldtype") {
@@ -815,14 +838,12 @@
       if (canvasBody) canvasBody.innerHTML = renderCanvas(buildTree());
       const inspTitle = root.querySelector(".vfb-inspector-head strong");
       if (inspTitle && key === "label") inspTitle.textContent = field.label || field.fieldname;
-      if (key === "fieldname") {
-        const warnEl = root.querySelector("[data-vfb-reserved-warn]");
-        if (warnEl) {
-          const isRes = !["Tab Break", "Section Break", "Column Break"].includes(field.fieldtype)
-            && RESERVED_FIELDNAMES.has((field.fieldname || "").trim().toLowerCase());
-          warnEl.style.display = isRes ? "" : "none";
-        }
-      }
+      const fnLower = (field.fieldname || "").trim().toLowerCase();
+      const isLayout = ["Tab Break", "Section Break", "Column Break"].includes(field.fieldtype);
+      const warnEl = root.querySelector("[data-vfb-reserved-warn]");
+      if (warnEl) warnEl.style.display = (!isLayout && RESERVED_FIELDNAMES.has(fnLower)) ? "" : "none";
+      const noteEl = root.querySelector("[data-vfb-name-note]");
+      if (noteEl) noteEl.style.display = (!isLayout && fnLower === "name") ? "" : "none";
     }
   });
 

@@ -594,7 +594,14 @@ class MetadataAuthoringService:
             rows = definition.get(collection, [])
             if collection == "permissions" and not rows:
                 rows = [DEFAULT_SYSTEM_MANAGER_PERMISSION]
-            normalized[collection] = self._rows(rows)
+            norm_rows = self._rows(rows)
+            if collection == "permissions":
+                for perm in norm_rows:
+                    if perm.get("role") == "System Manager":
+                        for key in ("read", "write", "create", "delete"):
+                            if key not in perm:
+                                perm[key] = DEFAULT_SYSTEM_MANAGER_PERMISSION[key]
+            normalized[collection] = norm_rows
         return normalized
 
     def _persist_draft(

@@ -19,6 +19,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from galaxy.core.loader import (
+    ALWAYS_RESERVED,
     RESERVED_FIELDNAMES,
     SYSTEM_FIELDS,
 )
@@ -133,15 +134,20 @@ class DocTypeDraft(BaseModel):
         for index, row in enumerate(rows):
             row.setdefault("idx", index)
             _validate_docfield_row(row, index)
-            fieldname = row.get("fieldname")
+            fieldname = str(row.get("fieldname") or "").lower()
             if fieldname in seen:
-                raise ValueError(f"duplicate fieldname {fieldname!r} at index {index}")
+                raise ValueError(f"duplicate fieldname {row.get('fieldname')!r} at index {index}")
             seen.add(fieldname)
         return rows
 
     @model_validator(mode="after")
     def _validate_cross_field(self) -> DocTypeDraft:
         fieldnames = {f.get("fieldname") for f in self.fields}
+        if self.is_child:
+            for f in self.fields:
+                fn = str(f.get("fieldname") or "").lower()
+                if fn in RESERVED_FIELDNAMES:
+                    raise ValueError(f"field {f.get('fieldname')!r} collides with a reserved child system field")
         for key in ("title_field", "image_field", "default_sort_field"):
             value = getattr(self, key, None)
             if value and value not in fieldnames and value not in SYSTEM_FIELDS:
@@ -149,18 +155,24 @@ class DocTypeDraft(BaseModel):
         return self
 
 
-def _validate_docfield_row(row: dict[str, Any], index: int) -> None:
+def _validate_docfield_row(row: dict[str, Any], index: int, *, is_child: bool = False) -> None:
     fieldname = row.get("fieldname")
     if not fieldname or not isinstance(fieldname, str):
         raise ValueError(f"field at index {index} is missing 'fieldname'")
     if not _IDENT_RE.match(fieldname):
         raise ValueError(f"invalid fieldname {fieldname!r}")
-    if fieldname in RESERVED_FIELDNAMES:
+    reserved = RESERVED_FIELDNAMES if is_child else ALWAYS_RESERVED
+    if fieldname.lower() in reserved:
         raise ValueError(f"field {fieldname!r} collides with a reserved system field")
 
     fieldtype = row.get("fieldtype")
     if fieldtype not in VALID_FIELDTYPES:
         raise ValueError(f"field {fieldname!r} has unknown fieldtype {fieldtype!r}")
+    if fieldname.lower() == "name":
+        if fieldtype != "Data":
+            raise ValueError("business identity field 'name' must have fieldtype 'Data'")
+        if row.get("sensitive"):
+            raise ValueError("business identity field 'name' cannot be marked sensitive")
 
     if fieldtype in TABLE_FIELDTYPES:
         child = row.get("child_doctype") or row.get("options")

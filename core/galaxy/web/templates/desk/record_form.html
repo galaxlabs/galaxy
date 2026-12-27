@@ -105,7 +105,7 @@
               {% for item in column.children %}{% set field = (all_fields|selectattr('fieldname', 'equalto', item.fieldname)|first) %}
                 {% if field and not field.hidden and field.category != 'layout' and (not field.is_system or (field.fieldname == 'name' and not (mode == 'new' and doctype.title_field and not field.required))) %}
                   {% if item.kind == "ChildGrid" %}{{ controls.child_grid(item, field, record.get(item.fieldname, []), child_bundles[item.fieldname], mode != "view", doctype.name) }}
-                  {% else %}{{ controls.scalar_field(field, record.get(field.fieldname), mode != "view", doctype.name, link_labels|default(none)) }}{% endif %}
+                  {% else %}{% set field_editable = (mode != "view") and not (mode == "edit" and field.fieldname == "name" and not doctype.business_name_mutable) %}{{ controls.scalar_field(field, record.get(field.fieldname), field_editable, doctype.name, link_labels|default(none)) }}{% endif %}
                 {% endif %}
               {% endfor %}
             </div>{% endfor %}

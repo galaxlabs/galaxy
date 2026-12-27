@@ -10,10 +10,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-RESERVED_FIELDNAMES: frozenset[str] = frozenset({
-    "id", "name", "owner", "created_at", "created_by",
-    "modified_at", "modified_by", "updated_at", "updated_by", "docstatus",
-})
+from galaxy.core.loader import SYSTEM_FIELDS
+
+RESERVED_FIELDNAMES: frozenset[str] = SYSTEM_FIELDS
 
 ALLOWED_PROPERTY_SETTER_KEYS: frozenset[str] = frozenset({
     "label",

@@ -114,7 +114,7 @@ def validate_fieldname(fieldname: str, *, for_table: bool = False,
     if not _IDENT_RE.match(fieldname):
         raise MetadataError(f"invalid fieldname: {fieldname!r}")
     reserved = RESERVED_FIELDNAMES if is_child else ALWAYS_RESERVED
-    if for_table and fieldname in reserved:
+    if for_table and fieldname.lower() in reserved:
         raise MetadataError(
             f"fieldname {fieldname!r} collides with a system field"
         )
@@ -136,10 +136,19 @@ def validate_field_definition(
         raise MetadataError(f"field {fieldname!r} missing 'fieldtype'")
 
     reserved = RESERVED_FIELDNAMES if is_child else ALWAYS_RESERVED
-    if not allow_system and fieldname in reserved:
+    if not allow_system and fieldname.lower() in reserved:
         raise MetadataError(
             f"field {fieldname!r} collides with a reserved system field"
         )
+    if not allow_system and fieldname.lower() == "name":
+        if fieldtype != "Data":
+            raise MetadataError(
+                "business identity field 'name' must have fieldtype 'Data'"
+            )
+        if definition.get("sensitive"):
+            raise MetadataError(
+                "business identity field 'name' cannot be marked sensitive"
+            )
 
     try:
         registry.validate_field_config(definition)
