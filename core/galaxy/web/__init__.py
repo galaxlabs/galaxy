@@ -16,7 +16,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from galaxy.config import SecretKeyError, SiteConfig
-from galaxy.web import auth, codegen, comments, console, data_transfer, desk, discovery, files, method_api, resource_api, search, setup, studio
+from galaxy.web import auth, codegen, comments, console, data_transfer, desk, discovery, files, method_api, reports, resource_api, search, setup, studio
 from galaxy.web.context import SiteHostMiddleware, site_context
 from galaxy.web.templating import current_lang
 
@@ -113,6 +113,9 @@ def create_app(cfg: SiteConfig, *, secret_key: str = _DEFAULT_DEV_SECRET) -> Sta
         Route("/api/v1/print/{doctype}/{id}", data_transfer.print_document_view, methods=["GET"]),
         Route("/api/v1/codegen/{doctype}", codegen.codegen_api, methods=["GET"]),
         Route("/studio/codegen", codegen.codegen_page, methods=["GET"]),
+        Route("/studio/reports", reports.query_report_page, methods=["GET"]),
+        Route("/studio/reports", reports.run_query_report_page, methods=["POST"]),
+        Route("/api/v1/reports/query", reports.query_report_api, methods=["POST"]),
         Route("/studio/doctypes/{doctype}/export", codegen.codegen_page, methods=["GET"]),
         Route("/api/v1/openapi.json", discovery.openapi_json, methods=["GET"]),
         Route("/api/v1/files/upload", files.upload_file, methods=["POST"]),

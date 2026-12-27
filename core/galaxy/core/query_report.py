@@ -85,3 +85,37 @@ def format_report_export(result: dict[str, Any], fmt: str = "csv") -> tuple[str,
             writer.writerow({k: ("" if row.get(k) is None else str(row.get(k))) for k in result["columns"]})
         return "text/csv; charset=utf-8", buf.getvalue()
     raise ValueError(f"Unsupported report export format: {fmt!r}")
+
+
+def build_saved_report(
+    *,
+    name: str,
+    doctype: str,
+    report_type: str = "builder",
+    columns: list[str] | None = None,
+    filters: dict[str, Any] | None = None,
+    sort_field: str | None = None,
+    sort_order: str = "asc",
+    sql: str | None = None,
+) -> dict[str, Any]:
+    """Validate and normalize a Saved Report definition (DESK-06)."""
+    clean_name = (name or "").strip()
+    if not clean_name:
+        raise QueryReportError("Saved report name is required.")
+    rtype = (report_type or "builder").strip().lower()
+    if rtype not in {"builder", "query"}:
+        raise QueryReportError(f"Unsupported report_type: {report_type!r}")
+    order = (sort_order or "asc").strip().lower()
+    if order not in {"asc", "desc"}:
+        raise QueryReportError("sort_order must be 'asc' or 'desc'.")
+    safe_sql = validate_select_sql(sql) if rtype == "query" else None
+    return {
+        "name": clean_name,
+        "doctype": (doctype or "").strip(),
+        "report_type": rtype,
+        "columns": list(columns or []),
+        "filters": dict(filters or {}),
+        "sort_field": (sort_field or "").strip() or None,
+        "sort_order": order,
+        "sql": safe_sql,
+    }

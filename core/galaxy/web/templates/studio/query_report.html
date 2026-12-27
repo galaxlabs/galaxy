@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Query Reports - Galaxy{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/">{{ t('Home') }}</a><span aria-hidden="true">/</span>
+  <span aria-current="page">Query Reports</span>
+</nav>
+<section class="studio-panel" style="max-width:1200px;">
+  <div class="studio-panel-intro">
+    <div>
+      <p class="eyebrow">Galaxy Analytics</p>
+      <h1>SQL Query Reports</h1>
+      <p>Read-only <code>SELECT</code> / <code>WITH</code> queries only (Administrator access).</p>
+    </div>
+  </div>
+  <form method="post" action="/studio/reports" style="display:grid;gap:12px;margin-block-end:16px;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label style="display:grid;gap:6px;">
+      <strong>SQL Query</strong>
+      <textarea name="sql" rows="6" placeholder='SELECT name, label, module FROM "__DocType" ORDER BY name LIMIT 25' style="font-family:monospace;font-size:13px;padding:10px;border:1px solid var(--gx-border,#cbd5e1);border-radius:8px;">{{ sql }}</textarea>
+    </label>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <button type="submit" name="fmt" value="html" class="btn">Run Report</button>
+      <button type="submit" name="fmt" value="csv" class="btn btn-secondary">Export CSV</button>
+      <button type="submit" name="fmt" value="json" class="btn btn-secondary">Export JSON</button>
+    </div>
+  </form>
+  {% if error %}
+  <div class="alert alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+  {% if result %}
+  <div style="margin-block-end:8px;font-size:13px;color:#475569;">
+    Rows: <strong>{{ result.row_count }}</strong>{% if result.truncated %} (truncated){% endif %}
+  </div>
+  <div style="overflow-x:auto;border:1px solid var(--gx-border,#e2e8f0);border-radius:8px;">
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+      <thead>
+        <tr>
+          {% for col in result.columns %}
+          <th style="text-align:start;padding:8px 10px;border-block-end:1px solid var(--gx-border,#e2e8f0);background:var(--gx-surface-alt,#f8fafc);">{{ col }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in result.rows %}
+        <tr>
+          {% for col in result.columns %}
+          <td style="padding:7px 10px;border-block-end:1px solid #f1f5f9;">{{ row.get(col) }}</td>
+          {% endfor %}
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ result.columns|length or 1 }}" style="padding:12px;text-align:center;color:#64748b;">{{ t('No results found') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
