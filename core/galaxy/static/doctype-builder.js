@@ -254,7 +254,14 @@
     const type = panel.querySelector('[data-field="fieldtype"]')?.value || "Data";
     const guidance = panel.querySelector("[data-field-type-guidance]");
     if (guidance) {
-      guidance.innerHTML = `<strong>${type}</strong><span>${FIELD_GUIDANCE[type] || "Configure storage, validation, list, and presentation properties below."}</span>`;
+      guidance.replaceChildren();
+      const titleEl = document.createElement("strong");
+      titleEl.textContent = type;
+      const bodyEl = document.createElement("span");
+      bodyEl.textContent =
+        FIELD_GUIDANCE[type] ||
+        "Configure storage, validation, list, and presentation properties below.";
+      guidance.append(titleEl, bodyEl);
     }
   }
 

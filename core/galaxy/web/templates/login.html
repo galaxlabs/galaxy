@@ -12,7 +12,7 @@
       <div><span class="auth-principle-icon auth-icon-emerald" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v5c0 4.5 2.8 8.1 7 10 4.2-1.9 7-5.5 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.6"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.6"/></svg></span><span><strong>Governed by default</strong><small>Permissions, drafts, and migrations</small></span></div>
       <div><span class="auth-principle-icon auth-icon-cyan" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16M8 4v16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span><strong>HTML first</strong><small>Fast, accessible, progressively enhanced</small></span></div>
     </div>
-    <footer class="auth-story-footer"><span><i aria-hidden="true"></i>Workspace isolated</span><span>Galaxy Framework 0.1</span></footer>
+    <footer class="auth-story-footer"><span><i aria-hidden="true"></i>Workspace isolated</span><span>Galaxy Framework 0.6</span></footer>
   </section>
 
   <section class="auth-panel" aria-labelledby="login-title">
@@ -25,6 +25,7 @@
       {% if error %}<div class="auth-error" role="alert"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v6M12 17v.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><div><strong>Sign-in unsuccessful</strong><p>{{ error }}</p></div></div>{% endif %}
 
       <form class="auth-form" method="post" action="/login">
+        {% if csrf_token %}<input type="hidden" name="_csrf" value="{{ csrf_token }}">{% endif %}
         <div class="auth-field"><label for="login-username">Username</label><div class="auth-input"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="login-username" type="text" name="username" value="{{ username }}" placeholder="Administrator" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus required></div></div>
         <div class="auth-field"><label for="login-password">Password</label><div class="auth-input"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="login-password" type="password" name="password" placeholder="Enter your password" autocomplete="current-password" required></div></div>
         <button type="submit" class="btn auth-submit">Sign in securely<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 18 6-6-6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>

@@ -275,7 +275,9 @@
 
       const header = document.createElement("div");
       header.className = "galaxy-grid-header";
-      header.innerHTML = `<strong>${field.label}</strong>`;
+      const headerTitle = document.createElement("strong");
+      headerTitle.textContent = String(field.label ?? field.fieldname ?? "");
+      header.appendChild(headerTitle);
       grid.appendChild(header);
 
       const rows = this.doc[field.fieldname] || [];

@@ -7,7 +7,9 @@ login passwords are never retrievable (FD014).
 from __future__ import annotations
 
 import secrets
+import time as monotonic_time
 import uuid
+from threading import Lock
 
 from starlette.requests import Request
 from starlette.responses import RedirectResponse
@@ -31,6 +33,54 @@ from galaxy.web.resource_api import CSRF_SESSION_KEY
 from galaxy.web.templating import render
 
 MIN_PASSWORD_LENGTH = 8
+_LOGIN_RATE_WINDOW_SECONDS = 60.0
+_LOGIN_MAX_FAILURES = 10
+_LOGIN_RATE_LOCK = Lock()
+
+
+def _login_rate_exceeded(request: Request, username: str) -> bool:
+    now = monotonic_time.monotonic()
+    client = request.client.host if request.client else "unknown"
+    site_key = request.app.state.cfg.identity.site_key
+    key = (site_key, client, (username or "").lower())
+    with _LOGIN_RATE_LOCK:
+        buckets = getattr(request.app.state, "login_failure_rates", None)
+        if buckets is None:
+            return False
+        cutoff = now - _LOGIN_RATE_WINDOW_SECONDS
+        recent = [ts for ts in buckets.get(key, ()) if ts > cutoff]
+        buckets[key] = recent
+        return len(recent) >= _LOGIN_MAX_FAILURES
+
+
+def _record_login_failure(request: Request, username: str) -> None:
+    now = monotonic_time.monotonic()
+    client = request.client.host if request.client else "unknown"
+    site_key = request.app.state.cfg.identity.site_key
+    key = (site_key, client, (username or "").lower())
+    with _LOGIN_RATE_LOCK:
+        buckets = getattr(request.app.state, "login_failure_rates", None)
+        if buckets is None:
+            buckets = {}
+            request.app.state.login_failure_rates = buckets
+        cutoff = now - _LOGIN_RATE_WINDOW_SECONDS
+        recent = [ts for ts in buckets.get(key, ()) if ts > cutoff]
+        recent.append(now)
+        buckets[key] = recent
+        if len(buckets) > 10_000:
+            for stale_key in list(buckets):
+                if not any(ts > cutoff for ts in buckets[stale_key]):
+                    del buckets[stale_key]
+
+
+def _clear_login_failures(request: Request, username: str) -> None:
+    client = request.client.host if request.client else "unknown"
+    site_key = request.app.state.cfg.identity.site_key
+    key = (site_key, client, (username or "").lower())
+    with _LOGIN_RATE_LOCK:
+        buckets = getattr(request.app.state, "login_failure_rates", None)
+        if buckets is not None:
+            buckets.pop(key, None)
 
 
 def require_login(request: Request):
@@ -97,10 +147,15 @@ def login_page(request: Request):
     user = get_session_user(request)
     if user:
         return RedirectResponse("/", status_code=303)
+    csrf_token = request.session.get(CSRF_SESSION_KEY)
+    if not isinstance(csrf_token, str) or len(csrf_token) < 32:
+        csrf_token = secrets.token_urlsafe(32)
+        request.session[CSRF_SESSION_KEY] = csrf_token
     return render("login.html", {
         "error": None,
         "site": request.app.state.cfg.identity.site_key,
         "username": "",
+        "csrf_token": csrf_token,
     })
 
 
@@ -109,6 +164,13 @@ async def login_action(request: Request):
     username = (form.get("username") or "").strip()
     password = form.get("password") or ""
     error = None
+    if _login_rate_exceeded(request, username):
+        return render("login.html", {
+            "error": "Too many failed sign-in attempts. Please wait a minute and try again.",
+            "site": request.app.state.cfg.identity.site_key,
+            "username": username,
+            "csrf_token": request.session.get(CSRF_SESSION_KEY, ""),
+        }, status_code=429)
     if not username or not password:
         error = "Username and password are required."
     else:
@@ -122,6 +184,7 @@ async def login_action(request: Request):
                 "WHERE name = %s", (username,),
             ).fetchone()
             if not row or not row["enabled"]:
+                _record_login_failure(request, username)
                 error = "Invalid username or password."
                 AuditService(conn, site_key=site_key).append(
                     actor=username or "anonymous",
@@ -131,6 +194,7 @@ async def login_action(request: Request):
                     payload={"reason": "unknown_or_disabled", "ip": client_ip},
                 )
             elif not verify_password(password, row["password_hash"]):
+                _record_login_failure(request, username)
                 error = "Invalid username or password."
                 AuditService(conn, site_key=site_key).append(
                     actor=username,
@@ -140,6 +204,7 @@ async def login_action(request: Request):
                     payload={"reason": "bad_password", "ip": client_ip},
                 )
             else:
+                _clear_login_failures(request, username)
                 session_id, raw_token = SessionService(conn).create(
                     username,
                     ip_address=client_ip,
@@ -161,6 +226,8 @@ async def login_action(request: Request):
                     payload={"ip": client_ip},
                     commit=True,
                 )
+                # Rotate session state on login to prevent session fixation.
+                request.session.clear()
                 request.session[SESSION_KEY] = username
                 request.session[SESSION_TOKEN_KEY] = raw_token
                 request.session[CSRF_SESSION_KEY] = secrets.token_urlsafe(32)
@@ -171,6 +238,7 @@ async def login_action(request: Request):
         "error": error,
         "site": request.app.state.cfg.identity.site_key,
         "username": username,
+        "csrf_token": request.session.get(CSRF_SESSION_KEY, ""),
     }, status_code=401)
 
 

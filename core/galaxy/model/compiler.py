@@ -447,7 +447,10 @@ class CompiledMetaBundle:
 
     @property
     def readable_fields(self) -> tuple[str, ...]:
-        return tuple(f.fieldname for f in self.fields if not f.is_layout)
+        return tuple(
+            f.fieldname for f in self.fields
+            if not f.is_layout and not f.sensitive
+        )
 
     @property
     def writable_fields(self) -> tuple[str, ...]:

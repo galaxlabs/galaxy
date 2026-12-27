@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -46,8 +47,16 @@ def test_setup_saves_rtl_language_and_regional_defaults(tmp_path: Path):
     assert page.status_code == 200
     assert "Setup Wizard" in page.text
     assert "اردو" in page.text
+    csrf_match = re.search(r'name="_csrf"\s+value="([^"]+)"', page.text)
+    assert csrf_match, "Setup form must include a hidden _csrf token"
+    csrf = csrf_match.group(1)
+
+    # Missing CSRF is rejected
+    bad_csrf = client.post("/setup", data={"language": "ur"})
+    assert bad_csrf.status_code == 403
 
     save = client.post("/setup", data={
+        "_csrf": csrf,
         "language": "ur",
         "country": "Pakistan",
         "timezone": "Asia/Karachi",
@@ -67,3 +76,7 @@ def test_setup_saves_rtl_language_and_regional_defaults(tmp_path: Path):
     assert data["currency"] == "PKR"
     assert data["organization_name"] == "Maktaba Ilmia"
     assert data["completed"] is True
+
+    # One-time completion lock prevents overwriting after completed=True
+    resave = client.post("/setup", data={"_csrf": csrf, "language": "en"})
+    assert resave.status_code == 403

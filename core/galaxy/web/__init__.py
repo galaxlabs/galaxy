@@ -9,17 +9,61 @@ from __future__ import annotations
 
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
+from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from galaxy.config import SiteConfig
+from galaxy.config import SecretKeyError, SiteConfig
 from galaxy.web import auth, console, desk, resource_api, setup, studio
 from galaxy.web.context import SiteHostMiddleware, site_context
 
+_DEFAULT_DEV_SECRET = "dev-secret"
+_CSP_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "font-src 'self' data:; "
+    "connect-src 'self'; "
+    "object-src 'none'; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'"
+)
 
-def create_app(cfg: SiteConfig, *, secret_key: str = "dev-secret") -> Starlette:
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Attach baseline browser security headers on every response."""
+
+    def __init__(self, app, *, production_mode: bool = False):
+        super().__init__(app)
+        self.production_mode = production_mode
+
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        response.headers.setdefault(
+            "Permissions-Policy", "geolocation=(), microphone=(), camera=()"
+        )
+        response.headers.setdefault("Content-Security-Policy", _CSP_POLICY)
+        if self.production_mode:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
+        return response
+
+
+def create_app(cfg: SiteConfig, *, secret_key: str = _DEFAULT_DEV_SECRET) -> Starlette:
     """Build the Starlette app for one site (section 45: shared services)."""
+    is_prod = bool(getattr(getattr(cfg, "runtime", None), "production_mode", False))
+    if is_prod and (not secret_key or secret_key == _DEFAULT_DEV_SECRET or len(secret_key) < 16):
+        raise SecretKeyError(
+            "Production mode requires an explicit secret_key (>= 16 chars); "
+            "the default dev-secret is not allowed."
+        )
     routes = [
         # --- auth ---------------------------------------------------------
         Route("/login", auth.login_page, methods=["GET"]),
@@ -135,9 +179,16 @@ def create_app(cfg: SiteConfig, *, secret_key: str = "dev-secret") -> Starlette:
               name="static"),
     ]
     middleware = [
+        Middleware(SecurityHeadersMiddleware, production_mode=is_prod),
         Middleware(SiteHostMiddleware, identity=cfg.identity),
-        Middleware(SessionMiddleware, secret_key=secret_key,
-                   session_cookie="galaxy_session", max_age=86400),
+        Middleware(
+            SessionMiddleware,
+            secret_key=secret_key,
+            session_cookie="galaxy_session",
+            max_age=86400,
+            same_site="lax",
+            https_only=is_prod,
+        ),
     ]
     app = Starlette(routes=routes, middleware=middleware)
     app.state.cfg = cfg

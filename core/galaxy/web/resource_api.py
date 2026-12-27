@@ -25,6 +25,7 @@ from galaxy.document import (
     DocumentStorageError,
     DocumentValidationError,
 )
+from galaxy.model.lifecycle import LifecycleHookError
 from galaxy.model.meta_service import MetaContext, MetaService
 from galaxy.web.context import get_session_user
 from galaxy.web.deskdata import PROTECTED_METADATA_DOCTYPES
@@ -422,6 +423,8 @@ def _exception_response(request: Request, exc: Exception):
         return _error(request, 403, "FORBIDDEN", str(exc))
     if isinstance(exc, DocumentConflictError):
         return _error(request, 409, "REVISION_CONFLICT", str(exc))
+    if isinstance(exc, LifecycleHookError):
+        return _error(request, 422, "LIFECYCLE_VALIDATION_ERROR", str(exc))
     if isinstance(exc, DocumentValidationError):
         return _error(request, 422, "FIELD_VALIDATION_ERROR", str(exc))
     if isinstance(exc, DocumentStorageError):

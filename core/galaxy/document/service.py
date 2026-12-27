@@ -140,7 +140,7 @@ class DocumentService:
         readable = set(self.policy.readable_fields(context, bundle))
         for fieldname, value in filters.items():
             field = bundle.field_map.get(fieldname)
-            if field is None or fieldname not in readable or not field.creates_column:
+            if field is None or fieldname not in readable or field.sensitive or not field.creates_column:
                 raise DocumentValidationError(f"invalid filter field: {fieldname!r}")
             column = self._column(bundle, fieldname)
             if column not in physical:
@@ -159,7 +159,12 @@ class DocumentService:
             sql.SQL("SELECT COUNT(*) AS count FROM {}{}").format(table, where), tuple(params)
         ).fetchone()["count"]
         sort_name = query.get("sort") or bundle.doctype_properties.get("default_sort_field") or "name"
-        if sort_name not in readable or self._column(bundle, sort_name) not in physical:
+        sort_field = bundle.field_map.get(sort_name)
+        if (
+            sort_name not in readable
+            or (sort_field is not None and sort_field.sensitive)
+            or self._column(bundle, sort_name) not in physical
+        ):
             raise DocumentValidationError(f"invalid sort field: {sort_name!r}")
         order = str(query.get("order") or bundle.doctype_properties.get("default_sort_order") or "asc").lower()
         if order not in {"asc", "desc"}:
@@ -556,7 +561,7 @@ class DocumentService:
         readable = set(self.policy.readable_fields(context, bundle))
         data: dict[str, Any] = {}
         for field in bundle.fields:
-            if field.fieldname not in readable or field.is_layout:
+            if field.fieldname not in readable or field.is_layout or field.sensitive:
                 continue
             if field.is_child_table:
                 data[field.fieldname] = self._load_children(context, bundle, field, row.get("id"))

@@ -24,10 +24,49 @@
 
   const registry = new Map();
 
-  /** Safe, eval-free expression evaluator supporting simple comparisons & && / ||. */
+  /** Evaluate a compiled JSON AST condition node (matching desk-form.js / _controls.html). */
+  function evalAstNode(node, values) {
+    if (!node || typeof node !== "object") return true;
+    if (Object.hasOwn(node, "expression")) return evalAstNode(node.expression, values);
+    if (Object.hasOwn(node, "field")) return values[node.field];
+    if (Object.hasOwn(node, "literal")) return node.literal;
+    const args = Array.isArray(node.args)
+      ? node.args.map((arg) => evalAstNode(arg, values))
+      : [];
+    const empty = (item) =>
+      item == null || item === "" || (Array.isArray(item) && !item.length);
+    switch (node.op) {
+      case "and": return args.every(Boolean);
+      case "or": return args.some(Boolean);
+      case "not": return !args[0];
+      case "present": return !empty(args[0]);
+      case "empty": return empty(args[0]);
+      case "==": return args[0] === args[1];
+      case "!=": return args[0] !== args[1];
+      case "<": return args[0] < args[1];
+      case "<=": return args[0] <= args[1];
+      case ">": return args[0] > args[1];
+      case ">=": return args[0] >= args[1];
+      case "in": return Array.isArray(args[1]) && args[1].includes(args[0]);
+      case "not-in": return !Array.isArray(args[1]) || !args[1].includes(args[0]);
+      default: return false;
+    }
+  }
+
+  /** Safe, eval-free expression evaluator supporting JSON AST & string comparisons (&& / ||). */
   function evalCondition(expr, values) {
+    if (expr && typeof expr === "object") {
+      return Boolean(evalAstNode(expr, values));
+    }
     const raw = String(expr || "").trim();
     if (!raw) return true;
+    if (raw.startsWith("{")) {
+      try {
+        return Boolean(evalAstNode(JSON.parse(raw), values));
+      } catch {
+        return true;
+      }
+    }
     // Split OR clauses
     return raw.split("||").some((orPart) =>
       orPart
@@ -115,7 +154,10 @@
         el.dispatchEvent(new Event("change", { bubbles: true }));
       },
       toggle_display(field, show) {
-        const wrap = form.querySelector(`[data-field-wrap="${CSS.escape(field)}"]`);
+        const escaped = CSS.escape(field);
+        const wrap = form.querySelector(
+          `[data-field-wrap="${escaped}"],[data-field-shell="${escaped}"]`,
+        );
         if (wrap) wrap.hidden = !show;
       },
       toggle_reqd(field, reqd) {
@@ -232,8 +274,17 @@
         trigger(doctype, "before_save", frm);
       } catch (err) {
         event.preventDefault();
-        // Surface validation errors cleanly via native browser alert if no custom handler exists
-        window.alert(err?.message || "Validation blocked saving this record.");
+        const message = err?.message || "Validation blocked saving this record.";
+        let banner = form.querySelector("[data-gx-inline-error]");
+        if (!banner) {
+          banner = document.createElement("div");
+          banner.dataset.gxInlineError = "1";
+          banner.setAttribute("role", "alert");
+          banner.className = "auth-error";
+          form.prepend(banner);
+        }
+        banner.textContent = message;
+        banner.hidden = false;
       }
     });
   }

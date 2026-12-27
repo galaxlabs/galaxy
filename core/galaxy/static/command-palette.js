@@ -53,11 +53,20 @@
     filtered.forEach((cmd, idx) => {
       const item = document.createElement("a");
       item.href = cmd.href;
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", String(idx === activeIdx));
       item.className = idx === activeIdx ? "gx-cmd-item is-active" : "gx-cmd-item";
-      item.innerHTML = `<span>${cmd.label}</span><small>${cmd.group}</small>`;
+      const labelEl = document.createElement("span");
+      labelEl.textContent = String(cmd.label ?? "");
+      const groupEl = document.createElement("small");
+      groupEl.textContent = String(cmd.group ?? "");
+      item.append(labelEl, groupEl);
       item.addEventListener("mouseenter", () => {
         activeIdx = idx;
-        [...list.children].forEach((el, i) => el.classList.toggle("is-active", i === idx));
+        [...list.children].forEach((el, i) => {
+          el.classList.toggle("is-active", i === idx);
+          el.setAttribute("aria-selected", String(i === idx));
+        });
       });
       list.appendChild(item);
     });

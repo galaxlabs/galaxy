@@ -20,6 +20,7 @@
   {% endif %}
 
   <form method="post" action="/setup" class="gx-setup-form">
+    {% if csrf_token %}<input type="hidden" name="_csrf" value="{{ csrf_token }}">{% endif %}
     <div class="gx-setup-step">
       <div class="gx-setup-step-head"><span>01</span><h2>Language &amp; Region</h2></div>
       <div class="gx-setup-grid">
