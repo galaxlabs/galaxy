@@ -12,10 +12,19 @@
     <div><div class="studio-kicker"><span>Galaxy Studio</span><span aria-hidden="true">·</span><span>Universal DocType Builder</span></div><h1>{{ definition.name or "New DocType" }}</h1><p>Design the metadata definition through governed drafts and server-owned migration previews.</p></div>
   </div>
   {% if not is_new_definition %}<div class="studio-head-actions">
+    <a class="btn btn-secondary" href="/studio/doctypes/{{ definition.name|urlencode }}/export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/></svg>Export Code</a>
     <a class="btn btn-secondary" href="/records/{{ definition.name|urlencode }}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5h14v14H5zM9 5v14M5 10h14" stroke="currentColor" stroke-width="1.7"/></svg>Open records</a>
-    <a class="btn btn-secondary" href="/records/DocType/{{ definition.name|urlencode }}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Compact inspector</a>
+    <a class="btn btn-secondary" href="/records/DocType/{{ definition.name|urlencode }}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Inspector</a>
   </div>{% endif %}
 </header>
+
+<div class="studio-meta-strip" aria-label="Definition metadata summary">
+  <span class="studio-meta-pill {{ 'is-warn' if authority.source_owned else 'is-ok' }}">{{ "Source-owned" if authority.source_owned else "Site-owned" }} · {{ authority.source_app or "Site" }}</span>
+  <span class="studio-meta-pill">v<strong>{{ version.metadata_version or definition.metadata_version or 1 }}</strong></span>
+  <span class="studio-meta-pill">Fields: <strong data-metric-fields>{{ definition.fields|length }}</strong></span>
+  <span class="studio-meta-pill">Storage: <strong>{{ definition.storage_mode }}</strong></span>
+  <span class="studio-meta-pill">{{ "Class A activation" if is_new_definition else "Draft & Preview" }}</span>
+</div>
 
 <div class="studio-authority" role="status" data-builder-authority>
   <span class="authority-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v5c0 4.5 2.8 8.1 7 10 4.2-1.9 7-5.5 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>

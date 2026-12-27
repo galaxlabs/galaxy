@@ -17,3 +17,16 @@ logs/
 !.env.example
 .commandcode/
 *.zip
+
+# Keep only README.md files tracked; ignore all other documentation locally
+*.md
+!README.md
+!**/README.md
+docs/
+core/docs/
+core/project-state/
+AGENTS.md
+PROJECT-MAP.md
+REFERENCES.md
+Galaxy Framework Technical Specification.md
+Galaxy فریم ورک تکنیکی تفصیلات (اردو).md
