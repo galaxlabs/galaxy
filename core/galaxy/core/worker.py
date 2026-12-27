@@ -1,0 +1,237 @@
+"""Idempotent background worker & SKIP LOCKED drainer for __Job and __Event Outbox.
+
+Clean-room design inspired by transactional outbox & automation-engine patterns.
+Safe for multiple concurrent workers: claims rows using PostgreSQL
+``FOR UPDATE SKIP LOCKED``.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from collections.abc import Callable
+from typing import Any
+
+JobHandler = Callable[[dict[str, Any]], dict[str, Any] | None]
+EventHandler = Callable[[dict[str, Any]], None]
+
+
+class WorkerRegistry:
+    """Registry mapping job types and outbox event types to callables."""
+
+    def __init__(self) -> None:
+        self._jobs: dict[str, JobHandler] = {}
+        self._events: dict[str, EventHandler] = {}
+
+    def register_job(self, job_type: str, handler: JobHandler) -> None:
+        self._jobs[job_type] = handler
+
+    def register_event(self, event_type: str, handler: EventHandler) -> None:
+        self._events[event_type] = handler
+
+    def get_job(self, job_type: str) -> JobHandler | None:
+        return self._jobs.get(job_type)
+
+    def get_event(self, event_type: str) -> EventHandler | None:
+        return self._events.get(event_type)
+
+
+def _row_dict(row: Any) -> dict[str, Any]:
+    return dict(row) if isinstance(row, dict) else row
+
+
+def claim_next_jobs(conn: Any, *, limit: int = 10) -> list[dict[str, Any]]:
+    """Atomically claim queued jobs whose ``run_after`` is due."""
+    rows = conn.execute(
+        """
+        WITH picked AS (
+            SELECT id
+            FROM "__Job"
+            WHERE status = 'queued'
+              AND run_after <= now()
+              AND attempts < max_attempts
+            ORDER BY run_after ASC, created_at ASC
+            FOR UPDATE SKIP LOCKED
+            LIMIT %s
+        )
+        UPDATE "__Job" j
+        SET status = 'running',
+            started_at = now()
+        FROM picked
+        WHERE j.id = picked.id
+        RETURNING j.id::text AS id, j.job_type, j.idempotency_key,
+                  j.actor, j.payload_json, j.attempts, j.max_attempts
+        """,
+        (max(1, limit),),
+    ).fetchall()
+    conn.commit()
+    return [_row_dict(r) for r in rows]
+
+
+def drain_jobs(conn: Any, registry: WorkerRegistry, *, limit: int = 10) -> dict[str, int]:
+    """Claim and execute up to ``limit`` queued jobs."""
+    claimed = claim_next_jobs(conn, limit=limit)
+    completed = 0
+    failed = 0
+    retried = 0
+    for job in claimed:
+        job_id = job["id"]
+        job_type = job["job_type"]
+        handler = registry.get_job(job_type)
+        if handler is None:
+            conn.execute(
+                """
+                UPDATE "__Job"
+                SET attempts = attempts + 1,
+                    last_error = %s,
+                    status = CASE WHEN attempts + 1 >= max_attempts THEN 'failed' ELSE 'queued' END
+                WHERE id = %s
+                """,
+                (f"no handler registered for job_type={job_type!r}", job_id),
+            )
+            conn.commit()
+            if job["attempts"] + 1 >= job["max_attempts"]:
+                failed += 1
+            else:
+                retried += 1
+            continue
+        try:
+            payload = json.loads(job["payload_json"] or "{}")
+            result = handler(payload) or {}
+            conn.execute(
+                """
+                UPDATE "__Job"
+                SET status = 'completed',
+                    completed_at = now(),
+                    attempts = attempts + 1,
+                    last_error = NULL,
+                    result_json = %s
+                WHERE id = %s
+                """,
+                (json.dumps(result, default=str, ensure_ascii=False), job_id),
+            )
+            conn.commit()
+            completed += 1
+        except Exception as exc:
+            conn.rollback()
+            conn.execute(
+                """
+                UPDATE "__Job"
+                SET attempts = attempts + 1,
+                    last_error = %s,
+                    status = CASE WHEN attempts + 1 >= max_attempts THEN 'failed' ELSE 'queued' END
+                WHERE id = %s
+                """,
+                (str(exc)[:500], job_id),
+            )
+            conn.commit()
+            if job["attempts"] + 1 >= job["max_attempts"]:
+                failed += 1
+            else:
+                retried += 1
+    return {"claimed": len(claimed), "completed": completed, "retried": retried, "failed": failed}
+
+
+def claim_pending_events(conn: Any, *, limit: int = 20) -> list[dict[str, Any]]:
+    """Atomically claim pending outbox events with SKIP LOCKED."""
+    rows = conn.execute(
+        """
+        SELECT id::text AS id, event_type, aggregate_doctype, aggregate_id,
+               actor, payload_json, attempts
+        FROM "__Event Outbox"
+        WHERE status = 'pending'
+        ORDER BY created_at ASC
+        FOR UPDATE SKIP LOCKED
+        LIMIT %s
+        """,
+        (max(1, limit),),
+    ).fetchall()
+    return [_row_dict(r) for r in rows]
+
+
+def drain_events(conn: Any, registry: WorkerRegistry, *, limit: int = 20) -> dict[str, int]:
+    """Deliver pending outbox events to registered handlers."""
+    claimed = claim_pending_events(conn, limit=limit)
+    if not claimed:
+        conn.commit()
+        return {"claimed": 0, "delivered": 0, "skipped": 0, "failed": 0}
+    delivered = 0
+    skipped = 0
+    failed = 0
+    for evt in claimed:
+        event_id = evt["id"]
+        handler = registry.get_event(evt["event_type"])
+        if handler is None:
+            skipped += 1
+            continue
+        try:
+            payload = json.loads(evt["payload_json"] or "{}")
+            handler({
+                "id": event_id,
+                "event_type": evt["event_type"],
+                "aggregate_doctype": evt["aggregate_doctype"],
+                "aggregate_id": evt["aggregate_id"],
+                "actor": evt["actor"],
+                "payload": payload,
+            })
+            conn.execute(
+                """
+                UPDATE "__Event Outbox"
+                SET status = 'delivered',
+                    delivered_at = now(),
+                    attempts = attempts + 1,
+                    last_error = NULL
+                WHERE id = %s
+                """,
+                (event_id,),
+            )
+            delivered += 1
+        except Exception as exc:
+            conn.execute(
+                """
+                UPDATE "__Event Outbox"
+                SET attempts = attempts + 1,
+                    last_error = %s,
+                    status = CASE WHEN attempts + 1 >= 5 THEN 'failed' ELSE 'pending' END
+                WHERE id = %s
+                """,
+                (str(exc)[:500], event_id),
+            )
+            failed += 1
+    conn.commit()
+    return {"claimed": len(claimed), "delivered": delivered, "skipped": skipped, "failed": failed}
+
+
+def run_once(
+    conn: Any,
+    registry: WorkerRegistry,
+    *,
+    job_limit: int = 10,
+    event_limit: int = 20,
+) -> dict[str, dict[str, int]]:
+    return {
+        "jobs": drain_jobs(conn, registry, limit=job_limit),
+        "events": drain_events(conn, registry, limit=event_limit),
+    }
+
+
+def run_loop(
+    conn_factory: Callable[[], Any],
+    registry: WorkerRegistry,
+    *,
+    poll_interval: float = 2.0,
+    stop_event: threading.Event | None = None,
+) -> None:
+    """Continuously drain jobs and events until ``stop_event`` is set."""
+    stopper = stop_event or threading.Event()
+    while not stopper.is_set():
+        conn = conn_factory()
+        try:
+            run_once(conn, registry)
+        finally:
+            try:
+                conn.close()
+            except Exception:
+                pass
+        stopper.wait(poll_interval)
