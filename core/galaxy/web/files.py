@@ -106,9 +106,15 @@ async def upload_file(request: Request) -> Response:
             status_code=400,
         )
     target_path.write_bytes(data)
+    meta_payload = {"uploaded_by": user, "visibility": visibility}
+    ref_doctype = str(form.get("doctype") or "").strip()
+    ref_record = str(form.get("record_name") or "").strip()
+    if ref_doctype and ref_record:
+        meta_payload["doctype"] = ref_doctype
+        meta_payload["record_name"] = ref_record
     meta_path = (target_dir / f"{stored_name}.meta.json").resolve()
     if target_dir in meta_path.parents:
-        meta_path.write_text(json.dumps({"uploaded_by": user, "visibility": visibility}), encoding="utf-8")
+        meta_path.write_text(json.dumps(meta_payload), encoding="utf-8")
 
     return JSONResponse(
         {
@@ -160,7 +166,22 @@ async def download_file(request: Request) -> Response:
             try:
                 meta = json.loads(meta_path.read_text(encoding="utf-8"))
                 owner = meta.get("uploaded_by")
-                if not owner or viewer != owner:
+                allowed = bool(owner and viewer == owner)
+                if not allowed and meta.get("doctype") and meta.get("record_name"):
+                    from galaxy.web.resource_api import _context, _services
+
+                    conn = None
+                    try:
+                        conn, _meta, service = _services(request)
+                        ctx = _context(request, viewer)
+                        service.get(ctx, str(meta["doctype"]), str(meta["record_name"]))
+                        allowed = True
+                    except Exception:
+                        allowed = False
+                    finally:
+                        if conn is not None:
+                            conn.close()
+                if not allowed:
                     return JSONResponse(
                         {"success": False, "error": {"code": "FORBIDDEN", "message": "Access denied."}},
                         status_code=403,

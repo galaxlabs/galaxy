@@ -11,14 +11,27 @@ from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.responses import RedirectResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from galaxy.config import SecretKeyError, SiteConfig
 from galaxy.web import auth, codegen, comments, console, data_transfer, desk, discovery, files, method_api, resource_api, search, setup, studio
 from galaxy.web.context import SiteHostMiddleware, site_context
+from galaxy.web.templating import current_lang
 
 _DEFAULT_DEV_SECRET = "dev-secret"
+
+
+async def _switch_lang(request):
+    code = (request.path_params.get("code") or "en").strip().lower()
+    if code not in {"en", "ur"}:
+        code = "en"
+    referer = request.headers.get("referer") or "/"
+    target = referer if referer.startswith("/") else "/"
+    resp = RedirectResponse(url=target, status_code=303)
+    resp.set_cookie("galaxy_lang", code, max_age=365 * 86400, httponly=False, samesite="lax")
+    return resp
 _CSP_POLICY = (
     "default-src 'self'; "
     "script-src 'self'; "
@@ -41,7 +54,13 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         self.production_mode = production_mode
 
     async def dispatch(self, request, call_next):
-        response = await call_next(request)
+        lang_cookie = (request.cookies.get("galaxy_lang") or "en").strip().lower()
+        lang = lang_cookie if lang_cookie in {"en", "ur"} else "en"
+        token = current_lang.set(lang)
+        try:
+            response = await call_next(request)
+        finally:
+            current_lang.reset(token)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "same-origin")
@@ -67,6 +86,7 @@ def create_app(cfg: SiteConfig, *, secret_key: str = _DEFAULT_DEV_SECRET) -> Sta
     routes = [
         # --- auth ---------------------------------------------------------
         Route("/login", auth.login_page, methods=["GET"]),
+        Route("/lang/{code}", _switch_lang, methods=["GET"]),
         Route("/login", auth.login_action, methods=["POST"]),
         Route("/logout", auth.logout_action, methods=["POST"]),
         Route("/setup", setup.setup_page, methods=["GET"]),

@@ -256,11 +256,27 @@ def run_once(
     *,
     job_limit: int = 10,
     event_limit: int = 20,
-) -> dict[str, dict[str, int]]:
-    return {
+    email_limit: int = 10,
+    run_scheduler: bool = True,
+) -> dict[str, Any]:
+    out: dict[str, Any] = {
         "jobs": drain_jobs(conn, registry, limit=job_limit),
         "events": drain_events(conn, registry, limit=event_limit),
     }
+    try:
+        from galaxy.core.email import drain_email_queue
+
+        out["emails"] = drain_email_queue(conn, limit=email_limit)
+    except Exception as exc:
+        out["emails"] = {"error": str(exc)}
+    if run_scheduler:
+        try:
+            from galaxy.core.scheduler import build_default_scheduler, run_due_persistent
+
+            out["scheduler"] = run_due_persistent(conn, build_default_scheduler())
+        except Exception as exc:
+            out["scheduler"] = {"error": str(exc)}
+    return out
 
 
 def run_loop(

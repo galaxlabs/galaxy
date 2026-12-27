@@ -1157,6 +1157,19 @@ KERNEL_MIGRATIONS: list[tuple[int, str, str]] = [
             ON "__Email Queue" (status, created_at);
         """,
     ),
+    (
+        19,
+        "scheduled_task_state_table",
+        """
+        CREATE TABLE IF NOT EXISTS "__Scheduled Task State" (
+            task_name VARCHAR(180) PRIMARY KEY,
+            last_run_at TIMESTAMPTZ,
+            last_status VARCHAR(32) NOT NULL DEFAULT 'idle',
+            last_error TEXT,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        """,
+    ),
 ]
 
 
