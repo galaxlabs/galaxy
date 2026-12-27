@@ -136,6 +136,18 @@
     <div><strong>Revision:</strong> #{{ record.get('revision', 1) }}</div>
   </div>
 </details>
+<section class="gx-comments-panel" data-comments-panel data-doctype="{{ doctype.name }}" data-docname="{{ record.name }}" data-csrf-token="{{ csrf_token }}" style="margin-block-start:12px;border:1px solid var(--gx-border,#e2e8f0);border-radius:10px;padding:14px;background:var(--gx-surface,#fff);">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-block-end:10px;">
+    <strong style="font-size:13.5px;">Comments</strong>
+    <small style="color:var(--gx-muted,#64748b);" data-comments-count>Loading...</small>
+  </div>
+  <div data-comments-list style="display:grid;gap:8px;margin-block-end:10px;"></div>
+  <div style="display:flex;gap:8px;">
+    <textarea data-comment-input rows="2" maxlength="4000" placeholder="Add a comment..." style="flex:1;border:1px solid var(--gx-border,#cbd5e1);border-radius:8px;padding:8px 10px;font-size:13px;"></textarea>
+    <button type="button" class="btn" data-comment-submit style="align-self:flex-end;">Post</button>
+  </div>
+  <p data-comment-error role="alert" hidden style="color:#b91c1c;font-size:12px;margin-block-start:6px;"></p>
+</section>
 {% endif %}
 {% endblock %}
 {% block scripts %}<script id="galaxy-form-context" type="application/json">{{ form_context|tojson }}</script><script src="/static/desk-form.js?v={{ form_asset_version }}" defer></script>{% endblock %}

@@ -565,4 +565,95 @@
       });
     });
   }
+
+  // Comments panel (Kernel v16 __Comment API, XSS-safe textContent rendering)
+  const commentsPanel = document.querySelector("[data-comments-panel]");
+  if (commentsPanel) {
+    const cList = commentsPanel.querySelector("[data-comments-list]");
+    const cCount = commentsPanel.querySelector("[data-comments-count]");
+    const cInput = commentsPanel.querySelector("[data-comment-input]");
+    const cSubmit = commentsPanel.querySelector("[data-comment-submit]");
+    const cErr = commentsPanel.querySelector("[data-comment-error]");
+    const cUrl = `/api/v1/comments/${encode(commentsPanel.dataset.doctype)}/${encode(commentsPanel.dataset.docname)}`;
+
+    function renderComments(items) {
+      if (!cList) return;
+      cList.replaceChildren();
+      if (cCount) cCount.textContent = `${items.length} comment${items.length === 1 ? "" : "s"}`;
+      if (!items.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "No comments yet.";
+        empty.style.fontSize = "12.5px";
+        empty.style.color = "#64748b";
+        cList.append(empty);
+        return;
+      }
+      items.forEach((item) => {
+        const card = document.createElement("article");
+        card.style.border = "1px solid #e2e8f0";
+        card.style.borderRadius = "8px";
+        card.style.padding = "8px 10px";
+        card.style.background = "#f8fafc";
+        const meta = document.createElement("div");
+        meta.style.fontSize = "11.5px";
+        meta.style.color = "#475569";
+        meta.style.marginBlockEnd = "4px";
+        const author = document.createElement("strong");
+        author.textContent = item.owner || "user";
+        const ts = document.createElement("span");
+        ts.textContent = item.created_at ? ` · ${new Date(item.created_at).toLocaleString()}` : "";
+        meta.append(author, ts);
+        const body = document.createElement("div");
+        body.style.fontSize = "13px";
+        body.style.whiteSpace = "pre-wrap";
+        body.textContent = item.content || "";
+        card.append(meta, body);
+        cList.append(card);
+      });
+    }
+
+    async function loadComments() {
+      try {
+        const resp = await fetch(cUrl);
+        if (!resp.ok) {
+          if (cCount) cCount.textContent = "Unavailable";
+          return;
+        }
+        const data = await resp.json();
+        renderComments(data.data?.comments || []);
+      } catch (_err) {
+        if (cCount) cCount.textContent = "Unavailable";
+      }
+    }
+
+    cSubmit?.addEventListener("click", async () => {
+      const text = (cInput?.value || "").trim();
+      if (!text) return;
+      if (cErr) cErr.hidden = true;
+      cSubmit.disabled = true;
+      try {
+        const resp = await fetch(cUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-Token": commentsPanel.dataset.csrfToken,
+          },
+          body: JSON.stringify({content: text}),
+        });
+        const result = await resp.json();
+        if (!resp.ok) throw new Error(result.error?.message || "Failed to post comment.");
+        if (cInput) cInput.value = "";
+        await loadComments();
+      } catch (err) {
+        if (cErr) {
+          cErr.textContent = err.message;
+          cErr.hidden = false;
+        }
+      } finally {
+        cSubmit.disabled = false;
+      }
+    });
+
+    loadComments();
+  }
 })();

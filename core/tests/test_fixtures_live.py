@@ -198,12 +198,7 @@ def test_forbidden_sensitive_and_children_are_rejected(fixture_service):
         service.validate(_fixture(
             "merge", [("child", "Child")], name="children", include_children=True,
         ))
-    service.conn.execute(
-        'UPDATE "__DocType" SET name = %s WHERE name = %s',
-        ("Session", "Fixture Demo"),
-    )
-    service.conn.commit()
-    service.meta_service.invalidate()
+    # Kernel v15 already ships 'Session'; validate directly against it
     with pytest.raises(FixtureValidationError, match="forbidden fixture category"):
         service.validate(_fixture(
             "merge", [("session", "Session")], name="session", doctype="Session",

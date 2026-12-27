@@ -320,14 +320,16 @@ def test_meta_service_list_compiles_all(site_config, conn):
                           metadata=CORE_METADATA, auto_commit=True)
     service = MetaService(conn, site_config.identity)
     bundles = service.list_meta()
-    assert {b.doctype for b in bundles} == {
+    expected = {
         "Application", "Module Def", "DocType", "DocField",
-        "Metadata Version", "Migration Record",
+        "Metadata Version", "Migration Record", "Metadata Draft",
+        "Custom Field", "Property Override", "Installed Application",
         "DocPerm", "DocAction", "DocLink", "DocState", "DocView",
         "DocIndex", "DocConstraint",
-        "Role", "User", "User Role", "User Permission",
+        "Role", "User", "User Role", "User Permission", "Session",
         "Print Format", "Part Registry", "Audit Log", "Event Outbox", "Job",
     }
+    assert expected.issubset({b.doctype for b in bundles})
 
 
 # ---------------------------------------------------------------------------

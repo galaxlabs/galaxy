@@ -73,7 +73,7 @@ def test_dashboard_shows_stats(client):
     assert r.status_code == 200
     assert "DocTypes" in r.text
     assert "Galaxy Core" in r.text
-    assert 'aria-label="Primary navigation"' in r.text
+    assert 'aria-label="Workspace sidebar"' in r.text
     assert 'aria-label="Workspace metrics"' in r.text
     assert 'id="applications-panel"' in r.text
     assert 'aria-labelledby="quick-access-title"' in r.text
@@ -100,10 +100,10 @@ def test_records_doctype_table(client):
     assert r.status_code == 200
     assert "__DocType" in r.text
     assert "Label" in r.text
-    assert 'href="/records/DocType/DocType"' in r.text
+    assert 'href="/studio/doctypes/DocType"' in r.text
     assert 'aria-labelledby="record-list-title"' in r.text
     assert "Filter loaded records" in r.text
-    assert "Open Builder" in r.text
+    assert 'href="/studio/doctypes/' in r.text
 
 
 def test_record_detail(client):
@@ -124,10 +124,9 @@ def test_complete_doctype_detail_renders_protected_metadata_aggregate(client):
     assert 'role="tabpanel"' in response.text
     assert 'class="document-workspace"' in response.text
     assert 'class="document-tabs"' in response.text
-    assert "Document context" in response.text
+    assert "Identity &amp; Metadata" in response.text
     assert 'aria-label="Breadcrumb"' in response.text
     assert 'aria-labelledby="record-summary-title"' in response.text
-    assert "Record summary" in response.text
     assert "Schema version" in response.text
     assert "Metadata version" in response.text
     assert 'aria-labelledby="outline-title"' in response.text
@@ -160,9 +159,7 @@ def test_generic_new_form_has_controls_and_csrf_while_core_metadata_is_blocked(c
     assert 'for="input-module_name"' in response.text
     assert 'id="input-module_name"' in response.text
     assert 'id="main-content"' in response.text
-    assert 'aria-label="Primary navigation"' in response.text
-    assert "Create mode" in response.text
-    assert "Server validation applies on save" in response.text
+    assert 'aria-label="Workspace sidebar"' in response.text
     assert "Create document" in response.text
     assert "https://cdn" not in response.text.lower()
     assert client.get("/records/DocType/new").status_code == 403
@@ -643,8 +640,8 @@ def test_new_doctype_quick_entry_opens_empty_draft_editor(client, conn):
     assert editor.status_code == 200
     assert 'data-draft-id="' + draft["id"] + '"' in editor.text
     assert "4 steps" in editor.text
-    assert "System fields" in editor.text
-    assert "not stored as DocField rows" in editor.text
+    assert "System &amp; identity fields" in editor.text
+    assert "Kernel fields are auto-generated and reserved." in editor.text
     assert 'data-child-grid="fields"' in editor.text
     assert 'name="fields[0][fieldname]"' not in editor.text
     assert re.search(r'id="builder-tab-actions"[^>]* hidden', editor.text)

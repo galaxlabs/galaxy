@@ -51,7 +51,7 @@ def test_child_reserved_fieldname_rejected_on_child_doctype():
     doc["fields"].append(
         {"fieldname": "parent_id", "label": "Parent", "fieldtype": "Data"}
     )
-    with pytest.raises(ValidationError, match="reserved system field"):
+    with pytest.raises(ValidationError, match="reserved child system field"):
         DocTypeDraft.model_validate(doc)
 
 

@@ -1072,6 +1072,32 @@ KERNEL_MIGRATIONS: list[tuple[int, str, str]] = [
         UPDATE "__Session" SET name = id::text WHERE name IS NULL;
         """,
     ),
+    (
+        16,
+        "comments_table_and_doctype_frappe16_flags",
+        """
+        CREATE TABLE IF NOT EXISTS "__Comment" (
+            id UUID PRIMARY KEY,
+            name TEXT UNIQUE,
+            reference_doctype VARCHAR(140) NOT NULL,
+            reference_name TEXT NOT NULL,
+            comment_type VARCHAR(32) NOT NULL DEFAULT 'comment',
+            content TEXT NOT NULL,
+            owner VARCHAR(140) NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            modified_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            is_deleted BOOLEAN NOT NULL DEFAULT FALSE
+        );
+        CREATE INDEX IF NOT EXISTS "idx_comment_ref"
+            ON "__Comment" (reference_doctype, reference_name, created_at);
+
+        ALTER TABLE "__DocType"
+            ADD COLUMN IF NOT EXISTS user_cannot_create BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS allow_copy BOOLEAN NOT NULL DEFAULT TRUE,
+            ADD COLUMN IF NOT EXISTS allow_rename BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS is_virtual BOOLEAN NOT NULL DEFAULT FALSE;
+        """,
+    ),
 ]
 
 

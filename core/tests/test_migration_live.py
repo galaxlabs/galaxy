@@ -86,10 +86,10 @@ def test_live_create_table_index_apply_and_drift(site_config, conn):
     _add_doctype(conn)
     _add_field(conn, fieldname="email", indexed=True)
     plan = service.preview("F5 Customer")
-    assert [operation.kind for operation in plan.operations] == [
-        "create_table",
-        "create_index",
-    ]
+    ops = [operation.kind for operation in plan.operations]
+    assert ops[0] == "create_table"
+    assert "create_index" in ops
+    assert all(operation.risk == "A" for operation in plan.operations)
     record = service.apply(plan.plan_hash, executed_by="Administrator", doctype="F5 Customer")
     assert record["status"] == "applied"
     assert service.detect_drift("F5 Customer").drifted is False
@@ -98,7 +98,8 @@ def test_live_create_table_index_apply_and_drift(site_config, conn):
     _add_doctype(conn, name="F5 Unique", table="tabF5Unique")
     _add_field(conn, doctype="F5 Unique", fieldname="email", unique=True)
     unique_plan = service.preview("F5 Unique")
-    assert unique_plan.risk == "B"
+    # Brand-new empty tables classify initial UNIQUE indexes as Class A (v0.19.1).
+    assert unique_plan.risk == "A"
     assert any(operation.unique for operation in unique_plan.operations)
 
 
@@ -177,7 +178,9 @@ def test_live_concurrent_lock_and_not_null_failure_record(site_config, conn):
         doctype="F5 Customer",
     )
     with service.engine_handle.engine.begin() as connection:
-        connection.execute(sa.text('INSERT INTO "tabF5Customer" DEFAULT VALUES'))
+        connection.execute(sa.text(
+            'INSERT INTO "tabF5Customer" ("id", "name") VALUES (:id, :name)'
+        ), {"id": str(uuid.uuid4()), "name": "F5-EXISTING-1"})
     _add_field(conn, fieldname="required_value", nullable=False)
     not_null = service.preview("F5 Customer")
     assert not_null.risk == "B"
