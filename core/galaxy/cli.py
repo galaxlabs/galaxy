@@ -584,7 +584,7 @@ def cmd_worker(args) -> int:
     from galaxy.core.worker import build_default_registry, requeue_stale_jobs, run_loop, run_once
 
     cfg = _get_site(args)
-    registry = build_default_registry()
+    registry = build_default_registry(cfg)
     if args.once:
         conn = connect_site(cfg)
         try:

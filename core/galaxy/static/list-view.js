@@ -4,7 +4,10 @@
 
   const normalize = value => (value || "").toLocaleLowerCase().trim();
 
-  document.querySelectorAll("[data-list-view]").forEach(view => {
+  function initListViews(scope) {
+    (scope || document).querySelectorAll("[data-list-view]").forEach(view => {
+      if (view.dataset.gxListInit === "1") return;
+      view.dataset.gxListInit = "1";
     const search = view.querySelector("[data-list-search]");
     const rows = [...view.querySelectorAll("[data-list-row]")];
     const count = view.querySelector("[data-list-count]");
@@ -357,6 +360,17 @@
         });
       });
     }
+  });
+  }
+
+  initListViews(document);
+  document.addEventListener("htmx:afterSwap", event => {
+    const target = (event && event.detail && event.detail.target) || document;
+    initListViews(target.parentElement || document);
+  });
+  document.addEventListener("htmx:load", event => {
+    const elt = (event && event.detail && event.detail.elt) || document;
+    initListViews(elt.parentElement || document);
   });
 
   // CSP-safe list actions (moved from inline script blocked by strict CSP)

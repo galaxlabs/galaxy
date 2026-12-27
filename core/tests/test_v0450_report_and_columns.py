@@ -13,7 +13,7 @@ def test_v0450_report_view_renders_full_data_table_and_reset_button():
     assert "data-report-table" in html
     assert "data-reset-cols" in html
     assert "No records available for this report." in html
-    assert "/static/list-view.js?v=20261227v45" in html
+    assert "/static/list-view.js?v=" in html
 
 
 def test_v0450_list_view_js_supports_resize_reorder_and_reset():

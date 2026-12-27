@@ -215,7 +215,7 @@
   </div>
 </section>
 {% else %}
-<section class="panel list-panel" id="gx-records-panel" aria-labelledby="record-list-title" data-list-view hx-boost="true" hx-target="#gx-records-panel" hx-select="#gx-records-panel" hx-swap="outerHTML" hx-push-url="true">
+<section class="panel list-panel" id="gx-records-panel" aria-labelledby="record-list-title" data-list-view>
   <div class="list-toolbar">
     <div class="list-search">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -301,7 +301,7 @@
       <button type="button" data-page-size="500">500</button>
     </div>
     {% if pagination %}
-    <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--gx-muted);" data-server-pagination>
+    <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--gx-muted);" data-server-pagination hx-boost="true" hx-target="#gx-records-panel" hx-select="#gx-records-panel" hx-swap="outerHTML" hx-push-url="true">
       {% if pagination.has_prev %}<a class="gx-toolbar-btn" href="/records/{{ doctype.name|urlencode }}?view={{ active_view }}&page={{ pagination.page - 1 }}&limit={{ pagination.limit }}">← Prev</a>{% endif %}
       <span>Page <strong>{{ pagination.page }}</strong> / {{ pagination.total_pages }} ({{ pagination.total }} total)</span>
       {% if pagination.has_next %}<a class="gx-toolbar-btn" href="/records/{{ doctype.name|urlencode }}?view={{ active_view }}&page={{ pagination.page + 1 }}&limit={{ pagination.limit }}">Next →</a>{% endif %}
@@ -312,4 +312,4 @@
 </section>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/vendor/htmx.min.js?v=2.0.11" defer></script><script src="/static/list-view.js?v=20261227v45" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/vendor/htmx.min.js?v=2.0.11" defer></script><script src="/static/list-view.js?v=20261227v46" defer></script>{% endblock %}
