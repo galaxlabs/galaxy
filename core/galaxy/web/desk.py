@@ -169,7 +169,11 @@ def records_list(request: Request):
             sf = next((s for s in kanban_status_fields if s["fieldname"] == requested_kf), kanban_status_fields[0] if kanban_status_fields else None)
             if sf:
                 kanban_field = sf["fieldname"]
-                kanban_columns = group_records_for_kanban(records, sf["fieldname"], sf.get("options") or [])
+                all_kanban_records = (
+                    data.list_all_records(bundle, max_rows=5000)
+                    if hasattr(data, "list_all_records") else records
+                )
+                kanban_columns = group_records_for_kanban(all_kanban_records, sf["fieldname"], sf.get("options") or [])
 
         report_rows = []
         report_group_by = request.query_params.get("group_by") or ""

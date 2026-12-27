@@ -243,11 +243,18 @@
   }
 
   function reindex(grid) {
-    grid.querySelectorAll("[data-grid-body] > [data-child-row]").forEach((row, index) => {
+    const rows = grid.querySelectorAll("[data-grid-body] > [data-child-row]");
+    rows.forEach((row, index) => {
       row.querySelectorAll("[name]").forEach((control) => {
         control.name = control.name.replace(/\[(?:__INDEX__|\d+)\]/, `[${index}]`);
       });
     });
+    const counter = grid.querySelector(".child-grid-head p");
+    if (counter) {
+      const sel = grid.dataset.selectionOnly === "true";
+      const n = rows.length;
+      counter.textContent = `${n} ${sel ? (n === 1 ? "selection" : "selections") : (n === 1 ? "entry" : "entries")}`;
+    }
   }
 
   function openRowEditor(grid, row, body) {
@@ -352,6 +359,23 @@
         row.after(frag);
       } else if (button.matches("[data-duplicate-row]") && row) {
         const copy = row.cloneNode(true);
+        const srcControls = row.querySelectorAll("input, select, textarea");
+        const dstControls = copy.querySelectorAll("input, select, textarea");
+        srcControls.forEach((src, i) => {
+          const dst = dstControls[i];
+          if (!dst) return;
+          if (src.tagName === "SELECT") {
+            if (src.multiple) {
+              Array.from(dst.options).forEach((opt, oi) => { opt.selected = src.options[oi]?.selected || false; });
+            } else {
+              dst.selectedIndex = src.selectedIndex;
+            }
+          } else if (src.type === "checkbox" || src.type === "radio") {
+            dst.checked = src.checked;
+          } else {
+            dst.value = src.value;
+          }
+        });
         copy.querySelectorAll("[data-child-system]").forEach((el) => el.remove());
         row.after(copy);
       } else if (button.matches("[data-remove-row]")) {
