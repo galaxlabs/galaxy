@@ -28,9 +28,11 @@ from galaxy.model.field_type_registry import FieldTypeError, FieldTypeRegistry
 # Common system fields present on every stored document (section 14).
 COMMON_SYSTEM_FIELD_DEFS: dict[str, dict[str, Any]] = {
     "id": {"fieldname": "id", "label": "ID", "fieldtype": "Data",
-           "is_system": True, "read_only": True},
+           "is_system": True, "read_only": True, "nullable": False,
+           "unique": True, "indexed": True},
     "name": {"fieldname": "name", "label": "Name", "fieldtype": "Data",
-              "is_system": True},
+              "is_system": True, "nullable": False,
+              "unique": True, "indexed": True},
     "owner": {"fieldname": "owner", "label": "Owner", "fieldtype": "Data",
               "is_system": True, "read_only": True},
     "created_at": {"fieldname": "created_at", "label": "Created At",
@@ -812,16 +814,28 @@ def _append_compiled(
         sensitive = ft.sensitive_default
     sensitive = ft.sensitive_default or bool(sensitive)
 
+    is_required = bool(definition.get("required", False))
+    raw_nullable = definition.get("nullable")
+    if fieldname in ("id", "name"):
+        nullable = False
+        unique = True
+        indexed = True
+    else:
+        # `None` from DB/JSON must default to `not is_required`, never bool(None) -> False!
+        nullable = (not is_required) if raw_nullable is None else bool(raw_nullable)
+        unique = bool(definition.get("unique", False))
+        indexed = bool(definition.get("indexed", False))
+
     compiled.append(
         CompiledField(
             fieldname=fieldname,
             label=definition.get("label", fieldname),
             fieldtype=fieldtype,
             idx=int(definition.get("idx", 0)),
-            required=bool(definition.get("required", False)),
-            nullable=bool(definition.get("nullable", True)),
-            unique=bool(definition.get("unique", False)),
-            indexed=bool(definition.get("indexed", False)),
+            required=is_required,
+            nullable=nullable,
+            unique=unique,
+            indexed=indexed,
             default=definition.get("default"),
             length=definition.get("length"),
             precision=definition.get("precision"),
