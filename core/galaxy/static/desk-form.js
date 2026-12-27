@@ -507,4 +507,38 @@
       }
     });
   });
+
+  // Unsaved-changes guard + Ctrl+S / Cmd+S shortcut + Saving... double-click lock
+  let isDirty = false;
+  if (form.dataset.mode !== "view") {
+    form.addEventListener("input", () => { isDirty = true; });
+    form.addEventListener("change", () => { isDirty = true; });
+    window.addEventListener("beforeunload", (e) => {
+      if (!isDirty) return;
+      e.preventDefault();
+      e.returnValue = "";
+    });
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (typeof form.requestSubmit === "function") form.requestSubmit();
+      }
+    });
+    form.addEventListener("submit", () => {
+      isDirty = false;
+      document.querySelectorAll(`button[type="submit"][form="${form.id}"], form button[type="submit"]`).forEach((btn) => {
+        if (!btn.disabled) {
+          btn.dataset.origLabel = btn.textContent;
+          btn.textContent = "Saving...";
+          btn.disabled = true;
+          setTimeout(() => {
+            if (btn.disabled) {
+              btn.disabled = false;
+              btn.textContent = btn.dataset.origLabel || "Save";
+            }
+          }, 5000);
+        }
+      });
+    });
+  }
 })();

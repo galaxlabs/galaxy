@@ -122,7 +122,12 @@ class RoleBasedAuthorizationPolicy:
             return None
         if isinstance(document, dict):
             return document.get(key)
-        return getattr(document, key, None)
+        val = getattr(document, key, None)
+        if val is None:
+            data = getattr(document, "data", None)
+            if isinstance(data, dict):
+                val = data.get(key)
+        return val
 
     def _passes_user_permissions(
         self, principal: str, bundle: CompiledMetaBundle, document: Any

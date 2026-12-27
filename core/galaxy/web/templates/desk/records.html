@@ -254,32 +254,4 @@
 </section>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/list-view.js?v=20261227e" defer></script>
-<script>
-(() => {
-  document.querySelectorAll("[data-print-page]").forEach(btn => {
-    btn.addEventListener("click", () => { btn.closest("details")?.removeAttribute("open"); window.print(); });
-  });
-  document.querySelectorAll("[data-reload-page]").forEach(btn => {
-    btn.addEventListener("click", () => window.location.reload());
-  });
-  const dlg = document.getElementById("gx-kanban-dialog");
-  if (!dlg) return;
-  document.querySelectorAll("[data-open-kanban-dialog]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      btn.closest("details")?.removeAttribute("open");
-      if (typeof dlg.showModal === "function") dlg.showModal();
-      else dlg.setAttribute("open", "");
-    });
-  });
-  dlg.querySelectorAll("[data-close-kanban-dialog]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      if (typeof dlg.close === "function") dlg.close();
-      else dlg.removeAttribute("open");
-    });
-  });
-  dlg.addEventListener("click", e => {
-    if (e.target === dlg && typeof dlg.close === "function") dlg.close();
-  });
-})();
-</script>{% endblock %}
+{% block scripts %}<script src="/static/list-view.js?v=20261227f" defer></script>{% endblock %}

@@ -151,11 +151,16 @@ async def download_file(request: Request) -> Response:
     if visibility == "private":
         viewer = get_session_user(request)
         meta_path = (target_dir / f"{filename}.meta.json").resolve()
-        if viewer != "Administrator" and meta_path.is_file():
+        if viewer != "Administrator":
+            if not meta_path.is_file():
+                return JSONResponse(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "Access denied."}},
+                    status_code=403,
+                )
             try:
                 meta = json.loads(meta_path.read_text(encoding="utf-8"))
                 owner = meta.get("uploaded_by")
-                if owner and viewer != owner:
+                if not owner or viewer != owner:
                     return JSONResponse(
                         {"success": False, "error": {"code": "FORBIDDEN", "message": "Access denied."}},
                         status_code=403,

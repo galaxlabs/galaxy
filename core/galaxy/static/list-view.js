@@ -211,4 +211,34 @@
 
     filterRows();
   });
+
+  // CSP-safe list actions (moved from inline script blocked by strict CSP)
+  document.querySelectorAll("[data-print-page]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      btn.closest("details")?.removeAttribute("open");
+      window.print();
+    });
+  });
+  document.querySelectorAll("[data-reload-page]").forEach(btn => {
+    btn.addEventListener("click", () => window.location.reload());
+  });
+  const kanbanDlg = document.getElementById("gx-kanban-dialog");
+  if (kanbanDlg) {
+    document.querySelectorAll("[data-open-kanban-dialog]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        btn.closest("details")?.removeAttribute("open");
+        if (typeof kanbanDlg.showModal === "function") kanbanDlg.showModal();
+        else kanbanDlg.setAttribute("open", "");
+      });
+    });
+    kanbanDlg.querySelectorAll("[data-close-kanban-dialog]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (typeof kanbanDlg.close === "function") kanbanDlg.close();
+        else kanbanDlg.removeAttribute("open");
+      });
+    });
+    kanbanDlg.addEventListener("click", e => {
+      if (e.target === kanbanDlg && typeof kanbanDlg.close === "function") kanbanDlg.close();
+    });
+  }
 })();
