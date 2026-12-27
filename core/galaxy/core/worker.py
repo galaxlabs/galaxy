@@ -37,6 +37,36 @@ class WorkerRegistry:
         return self._events.get(event_type)
 
 
+def build_default_registry() -> WorkerRegistry:
+    """Create a WorkerRegistry pre-populated with safe built-in system handlers."""
+    reg = WorkerRegistry()
+    reg.register_job("noop", lambda payload: {"status": "ok"})
+    reg.register_job("audit_ping", lambda payload: {"pong": True, "echo": payload.get("echo")})
+    reg.register_event("document.created", lambda payload: None)
+    reg.register_event("document.updated", lambda payload: None)
+    reg.register_event("document.deleted", lambda payload: None)
+    return reg
+
+
+def requeue_stale_jobs(conn: Any, *, stale_seconds: int = 300) -> int:
+    """Requeue jobs stuck in ``running`` past ``stale_seconds`` after a worker crash."""
+    seconds = max(30, int(stale_seconds))
+    cur = conn.execute(
+        """
+        UPDATE "__Job"
+        SET status = 'queued',
+            started_at = NULL,
+            last_error = 'requeued after stale running timeout'
+        WHERE status = 'running'
+          AND started_at < now() - make_interval(secs => %s)
+          AND attempts < max_attempts
+        """,
+        (seconds,),
+    )
+    conn.commit()
+    return int(cur.rowcount or 0)
+
+
 def _row_dict(row: Any) -> dict[str, Any]:
     return dict(row) if isinstance(row, dict) else row
 

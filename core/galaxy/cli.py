@@ -581,14 +581,16 @@ def cmd_stop(args) -> int:
 
 def cmd_worker(args) -> int:
     """Drain __Job and __Event Outbox queues for a site."""
-    from galaxy.core.worker import WorkerRegistry, run_loop, run_once
+    from galaxy.core.worker import build_default_registry, requeue_stale_jobs, run_loop, run_once
 
     cfg = _get_site(args)
-    registry = WorkerRegistry()
+    registry = build_default_registry()
     if args.once:
         conn = connect_site(cfg)
         try:
+            requeued = requeue_stale_jobs(conn)
             summary = run_once(conn, registry)
+            summary["requeued_stale"] = requeued
         finally:
             conn.close()
         print(json.dumps(summary, indent=2))

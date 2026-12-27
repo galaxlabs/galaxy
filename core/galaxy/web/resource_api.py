@@ -424,7 +424,46 @@ async def unsupported_action(request: Request):
     guarded = _guard(request, mutate=True)
     if isinstance(guarded, Response):
         return guarded
-    return _error(request, 404, "ACTION_NOT_FOUND", "Resource actions are not supported.")
+    action = (request.path_params.get("action") or "").strip().lower()
+    if action not in {"submit", "cancel", "amend"}:
+        return _error(request, 404, "ACTION_NOT_FOUND", f"Unsupported resource action: {action!r}")
+
+    from galaxy.core.lifecycle_actions import LifecycleTransitionError, plan_lifecycle_transition
+
+    doctype = request.path_params.get("doctype", "")
+    docname = request.path_params.get("docname", "")
+    conn = None
+    try:
+        conn, service, context = _runtime(request, guarded)
+        bundle = service.meta_service.get_meta(
+            MetaContext(context.site, context.fingerprint, principal=context.principal),
+            doctype,
+        )
+        doc = service.get(context, doctype, docname)
+        service.policy.authorize(context, action, bundle, document=doc)
+        plan = plan_lifecycle_transition(
+            action,
+            doc.data,
+            is_submittable=bool(bundle.doctype_flags.get("is_submittable")),
+            allow_amend=bool(bundle.doctype_flags.get("allow_amend", True)),
+        )
+        if action == "amend":
+            return _success(request, {"action": "amend", "draft_seed": plan.payload})
+        updated = service.update(
+            context,
+            doctype,
+            docname,
+            plan.payload,
+            expected_revision=doc.revision,
+        )
+        return _success(request, {"action": action, "document": updated.to_dict()})
+    except LifecycleTransitionError as exc:
+        return _error(request, 422, "LIFECYCLE_VALIDATION_ERROR", str(exc))
+    except Exception as exc:
+        return _exception_response(request, exc)
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 def _exception_response(request: Request, exc: Exception):
