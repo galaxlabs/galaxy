@@ -27,6 +27,7 @@ def _fake_bundle(name: str, link_field: str | None = None, target: str | None = 
             ),
         )
     return SimpleNamespace(
+        doctype=name,
         name=name,
         fields=fields,
         readable_fields=("name", link_field) if link_field else ("name",),
