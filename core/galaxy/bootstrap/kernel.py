@@ -1057,6 +1057,21 @@ KERNEL_MIGRATIONS: list[tuple[int, str, str]] = [
             ADD COLUMN IF NOT EXISTS link_filters TEXT;
         """,
     ),
+    (
+        15,
+        "core_remaining_uniform_doctypes",
+        """
+        -- Additive uniform `name` column + backfill on remaining Core tables
+        ALTER TABLE "__Installed Application" ADD COLUMN IF NOT EXISTS name TEXT;
+        UPDATE "__Installed Application" SET name = app_name WHERE name IS NULL;
+
+        ALTER TABLE "__Metadata Draft" ADD COLUMN IF NOT EXISTS name TEXT;
+        UPDATE "__Metadata Draft" SET name = id::text WHERE name IS NULL;
+
+        ALTER TABLE "__Session" ADD COLUMN IF NOT EXISTS name TEXT;
+        UPDATE "__Session" SET name = id::text WHERE name IS NULL;
+        """,
+    ),
 ]
 
 

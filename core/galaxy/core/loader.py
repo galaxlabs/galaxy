@@ -437,6 +437,25 @@ def install_core_metadata(
 
         _sync_aggregate_children(conn, doctype, parent_id)
 
+        # Ensure every Core DocType has default System Manager permissions
+        # (non-destructive: only seeds when __DocPerm has zero rows for this DocType).
+        if doctype.get("is_core"):
+            has_perm = conn.execute(
+                'SELECT 1 FROM "__DocPerm" WHERE parent_doctype = %s LIMIT 1',
+                (doctype["name"],),
+            ).fetchone()
+            if not has_perm:
+                perm_id = uuid.uuid4()
+                conn.execute(
+                    'INSERT INTO "__DocPerm" '
+                    '(id, name, parent_id, parent_doctype, parent_field, idx, role, '
+                    'permission_level, "read", "write", "create", "delete", '
+                    'submit, cancel, amend, export, "import", share, print, if_owner) '
+                    "VALUES (%s, %s, %s, %s, 'permissions', 1, 'System Manager', "
+                    "'read', TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, TRUE, FALSE, TRUE, TRUE, FALSE)",
+                    (perm_id, f"{doctype['name']}:System Manager", parent_id, doctype["name"]),
+                )
+
     # ---- per-doctype Metadata Version records (R1-6) ----------------------
     app_versions = {
         app["name"]: app.get("version", "0.0.0") for app in applications
