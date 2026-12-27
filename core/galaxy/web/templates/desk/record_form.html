@@ -31,6 +31,12 @@
     <a class="btn btn-secondary" href="/studio/doctypes/{{ doctype.name|urlencode }}" data-view-schema>
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M18 13v6H5V6h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Edit DocType
     </a>
+    {% if mode == "view" and doctype.is_submittable %}
+      {% set ds = record.get("docstatus", 0)|int %}
+      {% if ds == 0 and capabilities.submit %}<button class="btn" type="button" data-lifecycle-action="submit">Submit</button>{% endif %}
+      {% if ds == 1 and capabilities.cancel %}<button class="btn btn-secondary" type="button" data-lifecycle-action="cancel">Cancel</button>{% endif %}
+      {% if ds == 2 and doctype.allow_amend and capabilities.create %}<button class="btn btn-secondary" type="button" data-lifecycle-action="amend">Amend</button>{% endif %}
+    {% endif %}
     {% if mode == "view" and capabilities.write %}<a class="btn" href="/records/{{ doctype.name|urlencode }}/{{ record.name|urlencode }}/edit">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 5 5 5M6 18l1-4L16 5l3 3-9 9-4 1Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>Edit
     </a>{% endif %}
@@ -118,5 +124,18 @@
     {% if mode != "view" %}<div class="form-actions document-savebar"><div><span class="save-status-dot" aria-hidden="true"></span><span>Server validation applies on save</span></div><div><a class="btn btn-secondary" href="{{ '/records/' ~ (doctype.name|urlencode) if mode == 'new' else '/records/' ~ (doctype.name|urlencode) ~ '/' ~ (record.name|urlencode) }}">Cancel</a><button class="btn" type="submit">{{ "Create document" if mode == "new" else "Save changes" }}</button></div></div>{% endif %}
   </form>
 </div>
+{% if mode != "new" %}
+<details class="gx-meta-toggle" data-timeline-panel style="margin-block-start:12px;">
+  <summary>
+    <span>Activity &amp; Lifecycle</span>
+    <small>Rev {{ record.get('revision', 1) }} · docstatus {{ record.get('docstatus', 0) }} · {{ record.get('lifecycle_state') or 'active' }} ▾</small>
+  </summary>
+  <div class="gx-meta-body" style="font-size:12.5px;display:grid;gap:6px;">
+    <div><strong>Created:</strong> {{ record.get('created_by') or 'system' }} · {{ record.get('created_at') or '' }}</div>
+    <div><strong>Last modified:</strong> {{ record.get('modified_by') or 'system' }} · {{ record.get('modified_at') or '' }}</div>
+    <div><strong>Revision:</strong> #{{ record.get('revision', 1) }}</div>
+  </div>
+</details>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script id="galaxy-form-context" type="application/json">{{ form_context|tojson }}</script><script src="/static/desk-form.js?v={{ form_asset_version }}" defer></script>{% endblock %}

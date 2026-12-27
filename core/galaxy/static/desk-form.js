@@ -488,4 +488,23 @@
       showError(result.error?.message || "The record could not be deleted.");
     }
   });
+
+  document.querySelectorAll("[data-lifecycle-action]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const action = btn.dataset.lifecycleAction;
+      if (!action) return;
+      if (action === "cancel" && !window.confirm("Cancel this submitted document?")) return;
+      try {
+        const response = await fetch(
+          `/api/v1/resource/${encode(form.dataset.doctype)}/${encode(form.dataset.docname)}/action/${encode(action)}`,
+          {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-Token": form.dataset.csrfToken}, body: "{}"},
+        );
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error?.message || `Action ${action} failed.`);
+        window.location.reload();
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+  });
 })();

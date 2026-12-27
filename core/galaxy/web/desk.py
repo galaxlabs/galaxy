@@ -146,7 +146,13 @@ def records_list(request: Request):
                     link_labels[f["fieldname"]] = mapping
             except Exception:
                 continue
+        from galaxy.core.pagination import compute_pagination
         from galaxy.core.views import aggregate_report, group_records_for_kanban, resolve_doctype_views
+
+        req_page = int(request.query_params.get("page") or 1)
+        req_limit = int(request.query_params.get("limit") or 50)
+        total_count = max(len(records), data.count(doctype) if not doctype.startswith("__") else len(records))
+        pagination = compute_pagination(page=req_page, limit=req_limit, total=total_count, max_limit=500).to_dict()
 
         views = [v.to_dict() for v in resolve_doctype_views(bundle)]
         available_keys = {v["key"] for v in views if v["available"]}
@@ -193,6 +199,7 @@ def records_list(request: Request):
             "report_group_by": report_group_by,
             "report_agg": report_agg,
             "report_value_field": report_value_field,
+            "pagination": pagination,
         })
     finally:
         conn.close()
