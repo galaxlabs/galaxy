@@ -141,6 +141,21 @@ class DeskData:
         )
         return [item.to_dict() for item in result.items]
 
+    def list_all_records(self, bundle: CompiledMetaBundle, *, page_size: int = 200, max_rows: int = 5000):
+        """Paginate through all readable records for accurate Report/Kanban totals."""
+        items: list[dict[str, Any]] = []
+        offset = 0
+        while offset < max_rows:
+            batch = self.documents.list(
+                self.context, bundle.doctype,
+                {"limit": min(page_size, max_rows - offset), "offset": offset, "sort": "name", "order": "asc"},
+            )
+            items.extend(item.to_dict() for item in batch.items)
+            if len(batch.items) < page_size:
+                break
+            offset += page_size
+        return items
+
     def record(self, bundle: CompiledMetaBundle, name: str) -> dict[str, Any]:
         return self.documents.get(self.context, bundle.doctype, name).to_dict()
 

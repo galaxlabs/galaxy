@@ -20,6 +20,6 @@ def test_kanban_uses_dict_key_not_items_method_and_no_inline_onclick():
 def test_data_transfer_enforces_export_import_perms_and_metacontext():
     src = (ROOT / "web" / "data_transfer.py").read_text(encoding="utf-8")
     assert "MetaContext(" in src
-    assert 'policy.can(ctx, bundle, "export")' in src
-    assert 'policy.can(ctx, bundle, "import")' in src
+    assert 'policy.authorize(ctx, "export", bundle)' in src
+    assert 'policy.authorize(ctx, "import", bundle)' in src
     assert "meta.get_meta(doctype)" not in src

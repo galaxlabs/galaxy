@@ -135,6 +135,13 @@ def get_session_user(request) -> str | None:
             request.session.pop(SESSION_KEY, None)
             request.session.pop(SESSION_TOKEN_KEY, None)
             return None
+        user_row = conn.execute(
+            'SELECT enabled FROM "__User" WHERE name = %s', (user,)
+        ).fetchone()
+        if user_row is not None and not (user_row["enabled"] if isinstance(user_row, dict) else user_row[0]):
+            request.session.pop(SESSION_KEY, None)
+            request.session.pop(SESSION_TOKEN_KEY, None)
+            return None
         return user
     finally:
         conn.close()

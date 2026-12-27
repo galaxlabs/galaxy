@@ -175,7 +175,16 @@ class DocumentService:
             table, where, sql.Identifier(self._column(bundle, sort_name)), sql.SQL(order.upper())
         )
         rows = self.conn.execute(statement, (*params, limit, offset)).fetchall()
-        items = tuple(self._document_from_row(context, bundle, row) for row in rows)
+        raw_items = [self._document_from_row(context, bundle, row) for row in rows]
+        if context.system or context.principal == "Administrator":
+            items = tuple(raw_items)
+        else:
+            items = tuple(
+                doc for doc in raw_items
+                if self.policy.authorize(context, "read", bundle, document=doc)
+            )
+            if len(items) < len(raw_items):
+                total = len(items) if offset == 0 and len(rows) < limit else max(0, int(total) - (len(raw_items) - len(items)))
         return DocumentListResult(items, int(total), limit, offset)
 
     def search_links(
@@ -236,6 +245,18 @@ class DocumentService:
             ),
             (*params, limit),
         ).fetchall()
+        if not (context.system or context.principal == "Administrator"):
+            full_rows = self.conn.execute(
+                sql.SQL("SELECT * FROM {}{} ORDER BY {} ASC LIMIT %s").format(
+                    self._table(bundle), where, name_column,
+                ),
+                (*params, limit),
+            ).fetchall()
+            allowed_names = {
+                r["name"] for r in full_rows
+                if self.policy.authorize(context, "read", bundle, document=r)
+            }
+            rows = [r for r in rows if r["name"] in allowed_names]
         return tuple({"value": row["name"], "label": row["label"] or row["name"]} for row in rows)
 
     def update(

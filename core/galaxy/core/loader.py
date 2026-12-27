@@ -532,7 +532,8 @@ def _sync_aggregate_children(
             )
             row = {
                 "id": str(uuid.uuid4()), "name": row_name,
-                "parent_id": parent_id, "parent_doctype": "DocType",
+                "parent_id": parent_id,
+                "parent_doctype": doctype["name"] if collection == "permissions" else "DocType",
                 "parent_field": collection, "idx": idx,
             }
             for logical, physical in columns.items():

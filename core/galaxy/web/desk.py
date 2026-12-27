@@ -170,8 +170,9 @@ def records_list(request: Request):
         report_agg = (request.query_params.get("agg") or "count").lower()
         report_value_field = request.query_params.get("value_field") or ""
         if active_view == "report":
+            report_source = data.list_all_records(bundle)
             report_rows = aggregate_report(
-                records,
+                report_source,
                 group_by=report_group_by or None,
                 value_field=report_value_field or None,
                 agg=report_agg,

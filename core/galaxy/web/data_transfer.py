@@ -38,7 +38,7 @@ async def export_api(request: Request) -> Response:
                 MetaContext(cfg.identity.site_key, cfg.identity.fingerprint, principal=user),
                 doctype,
             )
-            if not ctx.system and not policy.can(ctx, bundle, "export"):
+            if not ctx.system and not policy.authorize(ctx, "export", bundle):
                 return JSONResponse(
                     {"success": False, "error": {"code": "FORBIDDEN", "message": "Export permission required."}},
                     status_code=403,
@@ -89,7 +89,7 @@ async def import_api(request: Request) -> Response:
                 MetaContext(cfg.identity.site_key, cfg.identity.fingerprint, principal=user),
                 doctype,
             )
-            if not ctx.system and not policy.can(ctx, bundle, "import"):
+            if not ctx.system and not policy.authorize(ctx, "import", bundle):
                 return JSONResponse(
                     {"success": False, "error": {"code": "FORBIDDEN", "message": "Import permission required."}},
                     status_code=403,
