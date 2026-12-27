@@ -58,6 +58,7 @@ def diff_schema(
     dialect: GalaxyDialect,
     *,
     table_exists: bool,
+    identity_safe: bool = False,
 ) -> SchemaDiff:
     operations: list[MigrationOperation] = []
     if not table_exists:
@@ -94,10 +95,15 @@ def diff_schema(
                     )
                 )
             if column.nullable != installed.nullable:
-                risk = "A" if column.nullable else "B"
+                is_verified_identity = (
+                    identity_safe
+                    and name in {"id", "name"}
+                    and not column.nullable
+                )
+                risk = "A" if (column.nullable or is_verified_identity) else "B"
                 warning = (
                     None
-                    if column.nullable
+                    if risk == "A"
                     else "NOT NULL requires an empty table, backfill, or staged migration"
                 )
                 operations.append(
@@ -136,7 +142,8 @@ def diff_schema(
             desired_indexes.add((columns, unique))
             if not _matching_index(actual_indexes, columns, unique):
                 is_new_table_index = not table_exists
-                risk = "A" if (is_new_table_index or not unique) else "B"
+                is_verified_identity_idx = identity_safe and columns in {("id",), ("name",)}
+                risk = "A" if (is_new_table_index or not unique or is_verified_identity_idx) else "B"
                 operations.append(
                     MigrationOperation(
                         "create_index",

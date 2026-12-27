@@ -309,12 +309,22 @@ class MigrationService:
                     if exists
                     else ActualSchema(table=schema.table)
                 )
+                identity_safe = False
+                if exists and {"id", "name"}.issubset(actual.column_map().keys()):
+                    try:
+                        from galaxy.migration.identity_guard import inspect_identity_column_readiness
+
+                        readiness = inspect_identity_column_readiness(db_connection, schema.table)
+                        identity_safe = bool(readiness.get("safe_to_enforce"))
+                    except Exception:
+                        identity_safe = False
                 diffs.append(
                     diff_schema(
                         schema,
                         actual,
                         self.engine_handle.dialect,
                         table_exists=exists,
+                        identity_safe=identity_safe,
                     )
                 )
         finally:
