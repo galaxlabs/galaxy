@@ -182,7 +182,7 @@
   </table>
 </section>
 {% else %}
-<section class="panel list-panel" aria-labelledby="record-list-title" data-list-view>
+<section class="panel list-panel" id="gx-records-panel" aria-labelledby="record-list-title" data-list-view hx-boost="true" hx-target="#gx-records-panel" hx-select="#gx-records-panel" hx-swap="outerHTML" hx-push-url="true">
   <div class="list-toolbar">
     <div class="list-search">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -278,4 +278,4 @@
 </section>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/list-view.js?v=20261227f" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/vendor/htmx.min.js?v=2.0.11" defer></script><script src="/static/list-view.js?v=20261227f" defer></script>{% endblock %}
