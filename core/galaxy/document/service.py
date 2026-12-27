@@ -155,6 +155,11 @@ class DocumentService:
                 params.append(self._db_value(field, coerced, physical[column]))
         if not query.get("include_archived") and "is_archived" in physical:
             clauses.append(sql.SQL("{} = FALSE").format(sql.Identifier("is_archived")))
+        if "owner" in physical and hasattr(self.policy, "owner_filter"):
+            required_owner = self.policy.owner_filter(context, "read", bundle)
+            if required_owner is not None:
+                clauses.append(sql.SQL("{} = %s").format(sql.Identifier("owner")))
+                params.append(required_owner)
         where = sql.SQL(" WHERE ") + sql.SQL(" AND ").join(clauses) if clauses else sql.SQL("")
         table = self._table(bundle)
         total = self.conn.execute(

@@ -197,6 +197,33 @@ class RoleBasedAuthorizationPolicy:
 
         return self._passes_user_permissions(context.principal, bundle, document)
 
+    def owner_filter(
+        self,
+        context: DocumentContext,
+        action: str,
+        bundle: CompiledMetaBundle,
+    ) -> str | None:
+        """Return principal if all matching role rules require ``if_owner=True``."""
+        if self._trusted(context):
+            return None
+        col = _ACTION_TO_PERM_COL.get(action.lower())
+        if not col:
+            return None
+        roles = self.user_roles(context.principal)
+        if not roles:
+            return None
+        placeholders = ", ".join("%s" for _ in roles)
+        rows = self._conn.execute(
+            f'SELECT if_owner FROM "__DocPerm" '
+            f'WHERE parent_doctype = %s AND role IN ({placeholders}) AND {col} = TRUE',
+            (bundle.doctype, *roles),
+        ).fetchall()
+        if not rows:
+            return None
+        if all(bool(r["if_owner"] if isinstance(r, dict) else r[0]) for r in rows):
+            return context.principal
+        return None
+
     def readable_fields(self, context: DocumentContext, bundle: CompiledMetaBundle) -> tuple[str, ...]:
         if self._trusted(context):
             return bundle.readable_fields
