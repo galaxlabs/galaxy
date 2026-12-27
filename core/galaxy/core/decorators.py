@@ -64,6 +64,33 @@ def whitelist(
     return _decorator
 
 
+_METHOD_REGISTRY: dict[str, tuple[Callable[..., Any], WhitelistSpec]] = {}
+
+
+def register_whitelisted_method(dotted_path: str, fn: Callable[..., Any]) -> None:
+    """Register a ``@whitelist``-decorated callable for ``/api/v1/method/{dotted_path}``."""
+    spec = getattr(fn, "__galaxy_whitelist__", None)
+    if not isinstance(spec, WhitelistSpec):
+        raise ValueError(f"Method {dotted_path!r} must be decorated with @whitelist")
+    _METHOD_REGISTRY[dotted_path] = (fn, spec)
+
+
+def resolve_whitelisted_method(dotted_path: str) -> tuple[Callable[..., Any], WhitelistSpec] | None:
+    return _METHOD_REGISTRY.get(dotted_path)
+
+
+def list_whitelisted_methods() -> tuple[str, ...]:
+    return tuple(sorted(_METHOD_REGISTRY))
+
+
+@whitelist(methods=("GET",), allow_guest=False, permission="read")
+def _system_ping() -> dict[str, Any]:
+    return {"pong": True, "registry_size": len(_METHOD_REGISTRY)}
+
+
+register_whitelisted_method("galaxy.ping", _system_ping)
+
+
 def agent_tool(
     *,
     name: str,

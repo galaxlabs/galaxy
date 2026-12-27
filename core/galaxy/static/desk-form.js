@@ -660,4 +660,43 @@
 
     loadComments();
   }
+
+  // Inline File Uploader UI for Attach / Attach Image fields (DESK-11 / PUB-10)
+  document.querySelectorAll("[data-file-uploader]").forEach((wrap) => {
+    const fileInput = wrap.querySelector("[data-file-input]");
+    const uploadBtn = wrap.querySelector("[data-file-upload-btn]");
+    const statusEl = wrap.querySelector("[data-file-status]");
+    const valueInput = wrap.querySelector("[data-field]");
+    if (!fileInput || !uploadBtn || !valueInput) return;
+
+    uploadBtn.addEventListener("click", async () => {
+      const file = fileInput.files?.[0];
+      if (!file) {
+        if (statusEl) statusEl.textContent = "Select a file first.";
+        return;
+      }
+      uploadBtn.disabled = true;
+      if (statusEl) statusEl.textContent = "Uploading...";
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("visibility", "private");
+        const resp = await fetch("/api/v1/files/upload", {
+          method: "POST",
+          headers: {"X-CSRF-Token": form.dataset.csrfToken},
+          body: fd,
+        });
+        const result = await resp.json();
+        if (!resp.ok) throw new Error(result.error?.message || "Upload failed.");
+        const url = result.data?.url || result.data?.path || result.data?.filename || "";
+        valueInput.value = url;
+        valueInput.dispatchEvent(new Event("input", {bubbles: true}));
+        if (statusEl) statusEl.textContent = `Uploaded: ${file.name}`;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = err.message;
+      } finally {
+        uploadBtn.disabled = false;
+      }
+    });
+  });
 })();

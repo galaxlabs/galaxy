@@ -44,7 +44,14 @@
       <div class="autocomplete-results absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl" role="listbox" hidden></div>
     </div>
   {% elif field.fieldtype in ("Attach", "Attach Image") %}
-    <input class="{{ input_class }}" type="text"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}" value="{{ value or '' }}" placeholder="Attachment upload unavailable; enter a stored reference">
+    <div class="gx-file-uploader" data-file-uploader style="display:grid;gap:6px;">
+      <input class="{{ input_class }}" type="text"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}" value="{{ value or '' }}" placeholder="Stored file URL or upload below">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <input type="file" data-file-input{% if field.fieldtype == "Attach Image" %} accept="image/*"{% endif %} style="font-size:12px;">
+        <button type="button" class="btn btn-secondary" data-file-upload-btn style="padding:4px 10px;font-size:12px;">Upload</button>
+        <small data-file-status style="color:#64748b;font-size:12px;"></small>
+      </div>
+    </div>
   {% elif field.fieldtype == "Secret" %}
     <input class="{{ input_class }}" type="text"{% if input_id %} id="{{ input_id }}"{% endif %} name="{{ input_name }}" data-field="{{ field.fieldname }}" data-field-type="{{ field.fieldtype }}" value="" placeholder="Managed secret reference" autocomplete="off">
   {% else %}
