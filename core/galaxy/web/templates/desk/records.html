@@ -141,12 +141,12 @@
   </div>
 </section>
 {% elif active_view == 'report' %}
-<section class="panel" style="padding:14px;">
+<section class="panel list-panel" id="gx-report-panel" style="padding:14px;" data-list-view>
   {% set r_view = (views|selectattr('key','equalto','report')|first) %}
   <form method="get" action="/records/{{ doctype.name|urlencode }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px;">
     <input type="hidden" name="view" value="report">
     <label style="display:grid;gap:4px;font-size:12px;font-weight:600;">Group By
-      <select name="group_by" style="height:32px;border:1px solid #d1d5db;border-radius:7px;padding:0 8px;">
+      <select name="group_by" style="height:32px;border:1px solid var(--gx-border,#d1d5db);border-radius:7px;padding-inline:8px;">
         <option value="">All Records</option>
         {% for gf in (r_view.options.groupable_fields if r_view else []) %}
         <option value="{{ gf.fieldname }}"{% if gf.fieldname == report_group_by %} selected{% endif %}>{{ gf.label }}</option>
@@ -154,14 +154,14 @@
       </select>
     </label>
     <label style="display:grid;gap:4px;font-size:12px;font-weight:600;">Aggregate
-      <select name="agg" style="height:32px;border:1px solid #d1d5db;border-radius:7px;padding:0 8px;">
+      <select name="agg" style="height:32px;border:1px solid var(--gx-border,#d1d5db);border-radius:7px;padding-inline:8px;">
         {% for a in ['count', 'sum', 'avg'] %}
         <option value="{{ a }}"{% if a == report_agg %} selected{% endif %}>{{ a|upper }}</option>
         {% endfor %}
       </select>
     </label>
     <label style="display:grid;gap:4px;font-size:12px;font-weight:600;">Value Field
-      <select name="value_field" style="height:32px;border:1px solid #d1d5db;border-radius:7px;padding:0 8px;">
+      <select name="value_field" style="height:32px;border:1px solid var(--gx-border,#d1d5db);border-radius:7px;padding-inline:8px;">
         <option value="">(Count rows)</option>
         {% for nf in (r_view.options.numeric_fields if r_view else []) %}
         <option value="{{ nf.fieldname }}"{% if nf.fieldname == report_value_field %} selected{% endif %}>{{ nf.label }}</option>
@@ -169,17 +169,48 @@
       </select>
     </label>
     <button type="submit" class="btn btn-secondary">Apply</button>
+    <button type="button" class="gx-toolbar-btn" data-reset-cols title="Reset column widths and order">Reset columns</button>
   </form>
-  <table class="data-table">
-    <thead><tr><th>Group</th><th>Records</th><th>{{ report_agg|upper }}{% if report_value_field %} ({{ report_value_field }}){% endif %}</th></tr></thead>
-    <tbody>
-      {% for rr in report_rows %}
-      <tr><td><strong>{{ rr.group }}</strong></td><td>{{ rr.count }}</td><td>{{ rr.value }}</td></tr>
-      {% else %}
-      <tr><td colspan="3">No data to aggregate.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  {% if report_rows %}
+  <div class="table-wrap" style="margin-bottom:16px;">
+    <table class="data-table">
+      <thead><tr><th>Group</th><th>Records</th><th>{{ report_agg|upper }}{% if report_value_field %} ({{ report_value_field }}){% endif %}</th></tr></thead>
+      <tbody>
+        {% for rr in report_rows %}
+        <tr><td><strong>{{ rr.group }}</strong></td><td>{{ rr.count }}</td><td>{{ rr.value }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  <div class="table-wrap list-table-wrap">
+    <table class="data-table modern-list-table record-list-table gx-interactive-table" data-report-table>
+      <thead>
+        <tr>
+          <th class="gx-col-idx">#</th>
+          {% for f in fields %}<th data-col-key="{{ f.fieldname }}">{{ f.label }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for record in records %}
+        <tr>
+          <td class="gx-col-idx">{{ loop.index }}</td>
+          {% for f in fields %}
+          <td data-col-key="{{ f.fieldname }}">
+            {% if f.fieldname == identity_field %}
+            <a class="record-link" href="{{ '/studio/doctypes/' ~ (record.name|urlencode) if doctype.name == 'DocType' else '/records/' ~ (doctype.name|urlencode) ~ '/' ~ (record.name|urlencode) }}"><strong>{{ record.get(f.fieldname) or record.name }}</strong></a>
+            {% else %}
+            <span class="record-value">{{ record.get(f.fieldname, "") }}</span>
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ (fields|length) + 1 }}">No records available for this report.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </section>
 {% else %}
 <section class="panel list-panel" id="gx-records-panel" aria-labelledby="record-list-title" data-list-view hx-boost="true" hx-target="#gx-records-panel" hx-select="#gx-records-panel" hx-swap="outerHTML" hx-push-url="true">
@@ -196,6 +227,7 @@
         <summary class="gx-toolbar-btn">Columns</summary>
         <div class="gx-col-menu">
           {% for f in fields %}<label><input type="checkbox" data-col-toggle="{{ f.fieldname }}" checked> {{ f.label }}</label>{% endfor %}
+          <button type="button" class="gx-cmd-item" style="width:100%;border:0;border-block-start:1px solid var(--gx-border,#e5e7eb);background:transparent;cursor:pointer;margin-block-start:4px;padding-block-start:6px;" data-reset-cols>Reset columns</button>
         </div>
       </details>
       <span><span data-list-count>{{ records|length }}</span> of {{ records|length }} loaded</span>
@@ -220,7 +252,7 @@
     <span class="list-scope"><span aria-hidden="true"></span> {{ "Create enabled" if capabilities.create else "Read only" }}</span>
   </div>
   <div class="table-wrap list-table-wrap">
-    <table class="data-table modern-list-table record-list-table">
+    <table class="data-table modern-list-table record-list-table gx-interactive-table">
       <thead><tr><th class="gx-check-col"><input type="checkbox" aria-label="Select all visible rows" data-bulk-select-all></th>{% for f in fields %}<th data-col-key="{{ f.fieldname }}">{{ f.label }}</th>{% endfor %}<th><span class="sr-only">Open</span></th></tr></thead>
       <tbody data-list-body>
         {% for record in records %}
@@ -278,4 +310,4 @@
 </section>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/vendor/htmx.min.js?v=2.0.11" defer></script><script src="/static/list-view.js?v=20261227f" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/vendor/htmx.min.js?v=2.0.11" defer></script><script src="/static/list-view.js?v=20261227v45" defer></script>{% endblock %}

@@ -210,6 +210,153 @@
     }
 
     filterRows();
+
+    // 4. Column Resize & Drag-and-Drop Reorder (persisted per DocType route, RTL-safe)
+    const table = view.querySelector("table.gx-interactive-table, table.record-list-table");
+    if (table) {
+      const widthPrefKey = `${storageKey}_col_widths`;
+      const orderPrefKey = `${storageKey}_col_order`;
+      const headerRow = table.querySelector("thead tr");
+      const tbodyRows = () => [...table.querySelectorAll("tbody tr")];
+      const getHeaderCells = () => (headerRow ? [...headerRow.querySelectorAll("th[data-col-key]")] : []);
+
+      const loadJson = (key, fallback) => {
+        try { return JSON.parse(localStorage.getItem(key) || "null") ?? fallback; }
+        catch { return fallback; }
+      };
+      const saveJson = (key, val) => {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+      };
+
+      const applyWidths = widths => {
+        getHeaderCells().forEach(th => {
+          const w = widths[th.dataset.colKey];
+          if (w && Number.isFinite(Number(w))) {
+            th.style.width = `${Math.max(80, Math.min(640, Number(w)))}px`;
+            th.style.minWidth = `${Math.max(80, Math.min(640, Number(w)))}px`;
+          }
+        });
+      };
+
+      const moveColumnBefore = (srcKey, targetKey) => {
+        if (!headerRow || !srcKey || !targetKey || srcKey === targetKey) return;
+        const srcTh = headerRow.querySelector(`th[data-col-key="${CSS.escape(srcKey)}"]`);
+        const targetTh = headerRow.querySelector(`th[data-col-key="${CSS.escape(targetKey)}"]`);
+        if (!srcTh || !targetTh) return;
+        headerRow.insertBefore(srcTh, targetTh);
+        tbodyRows().forEach(tr => {
+          const srcTd = tr.querySelector(`td[data-col-key="${CSS.escape(srcKey)}"]`);
+          const targetTd = tr.querySelector(`td[data-col-key="${CSS.escape(targetKey)}"]`);
+          if (srcTd && targetTd) tr.insertBefore(srcTd, targetTd);
+        });
+      };
+
+      const applyOrder = order => {
+        if (!Array.isArray(order) || order.length === 0 || !headerRow) return;
+        const existing = getHeaderCells().map(th => th.dataset.colKey);
+        const tail = existing.filter(k => !order.includes(k));
+        const finalOrder = [...order.filter(k => existing.includes(k)), ...tail];
+        const anchor = headerRow.querySelector("th.list-actions, th:last-child:not([data-col-key])");
+        finalOrder.forEach(key => {
+          const th = headerRow.querySelector(`th[data-col-key="${CSS.escape(key)}"]`);
+          if (th) headerRow.insertBefore(th, anchor || null);
+        });
+        tbodyRows().forEach(tr => {
+          const rowAnchor = tr.querySelector("td.list-actions, td:last-child:not([data-col-key])");
+          finalOrder.forEach(key => {
+            const td = tr.querySelector(`td[data-col-key="${CSS.escape(key)}"]`);
+            if (td) tr.insertBefore(td, rowAnchor || null);
+          });
+        });
+      };
+
+      const widths = loadJson(widthPrefKey, {});
+      applyOrder(loadJson(orderPrefKey, []));
+      applyWidths(widths);
+
+      let draggedKey = null;
+      getHeaderCells().forEach(th => {
+        const key = th.dataset.colKey;
+        th.classList.add("gx-col-draggable");
+        th.setAttribute("draggable", "true");
+        th.title = "Drag header to reorder column · Drag edge to resize";
+
+        // Drag-to-reorder
+        th.addEventListener("dragstart", event => {
+          if (event.target && event.target.classList && event.target.classList.contains("gx-col-resizer")) {
+            event.preventDefault();
+            return;
+          }
+          draggedKey = key;
+          th.classList.add("is-col-dragging");
+          if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", key);
+          }
+        });
+        th.addEventListener("dragover", event => {
+          if (!draggedKey || draggedKey === key) return;
+          event.preventDefault();
+          th.classList.add("is-col-drop-target");
+        });
+        th.addEventListener("dragleave", () => th.classList.remove("is-col-drop-target"));
+        th.addEventListener("drop", event => {
+          event.preventDefault();
+          th.classList.remove("is-col-drop-target");
+          const srcKey = draggedKey || (event.dataTransfer ? event.dataTransfer.getData("text/plain") : "");
+          if (srcKey && srcKey !== key) {
+            moveColumnBefore(srcKey, key);
+            saveJson(orderPrefKey, getHeaderCells().map(el => el.dataset.colKey));
+          }
+        });
+        th.addEventListener("dragend", () => {
+          draggedKey = null;
+          getHeaderCells().forEach(el => {
+            el.classList.remove("is-col-dragging", "is-col-drop-target");
+          });
+        });
+
+        // Drag edge to resize (RTL-aware delta)
+        if (!th.querySelector(".gx-col-resizer")) {
+          const handle = document.createElement("span");
+          handle.className = "gx-col-resizer";
+          handle.setAttribute("aria-hidden", "true");
+          handle.addEventListener("pointerdown", event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const isRtl = document.documentElement.getAttribute("dir") === "rtl";
+            const startX = event.clientX;
+            const startWidth = th.getBoundingClientRect().width;
+            const onMove = moveEvent => {
+              const delta = isRtl ? (startX - moveEvent.clientX) : (moveEvent.clientX - startX);
+              const next = Math.max(80, Math.min(640, Math.round(startWidth + delta)));
+              th.style.width = `${next}px`;
+              th.style.minWidth = `${next}px`;
+              widths[key] = next;
+            };
+            const onUp = () => {
+              document.removeEventListener("pointermove", onMove);
+              document.removeEventListener("pointerup", onUp);
+              saveJson(widthPrefKey, widths);
+            };
+            document.addEventListener("pointermove", onMove);
+            document.addEventListener("pointerup", onUp);
+          });
+          th.appendChild(handle);
+        }
+      });
+
+      view.querySelectorAll("[data-reset-cols]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          try {
+            localStorage.removeItem(widthPrefKey);
+            localStorage.removeItem(orderPrefKey);
+            localStorage.removeItem(`${storageKey}_hidden_cols`);
+          } catch {}
+          window.location.reload();
+        });
+      });
+    }
   });
 
   // CSP-safe list actions (moved from inline script blocked by strict CSP)

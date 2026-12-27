@@ -1936,3 +1936,38 @@ body {
   padding-inline: 1rem;
   border-block-start: 1px solid var(--gx-border, #e2e8f0);
 }
+
+/* List & Report interactive column resize & reorder (RTL-safe logical CSS) */
+.gx-col-idx {
+  inline-size: 2.5rem;
+  text-align: center;
+  color: var(--gx-muted, #64748b);
+  font-size: 0.78rem;
+}
+th.gx-col-draggable {
+  position: relative;
+  user-select: none;
+  cursor: grab;
+  padding-inline-end: 0.9rem;
+}
+th.gx-col-draggable:active {
+  cursor: grabbing;
+}
+th.is-col-dragging {
+  opacity: 0.45;
+}
+th.is-col-drop-target {
+  box-shadow: inset 3px 0 0 0 var(--gx-accent, #4f46e5);
+}
+.gx-col-resizer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 8px;
+  cursor: col-resize;
+  z-index: 3;
+}
+.gx-col-resizer:hover,
+.gx-col-resizer:active {
+  background: color-mix(in srgb, var(--gx-accent, #4f46e5) 35%, transparent);
+}
