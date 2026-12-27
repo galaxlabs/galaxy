@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang or 'en' }}" dir="{{ 'rtl' if (lang or 'en') in ('ur', 'ar', 'fa') else 'ltr' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Galaxy{% endblock %}</title>
   <link rel="stylesheet" href="/static/tailwind.css?v=20261226b">
-  <link rel="stylesheet" href="/static/site.css?v=20261227k">
+  <link rel="stylesheet" href="/static/site.css?v=20261227l">
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-950 antialiased {% block body_class %}{% endblock %}">
   {% if user %}
