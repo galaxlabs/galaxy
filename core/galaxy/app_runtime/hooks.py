@@ -8,9 +8,12 @@ and wires them into Galaxy's lifecycle, method, and worker registries.
 from __future__ import annotations
 
 import importlib.util
+import logging
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 def load_hooks_module(app_root: Path, *, module_name: str | None = None) -> ModuleType | None:
@@ -84,52 +87,99 @@ def register_app_hooks(
 _LOADED_HOOK_PATHS: set[Path] = set()
 
 
+def installed_app_source_paths(conn: Any) -> list[tuple[str, Path]]:
+    """Return ``(app_name, source_path)`` for enabled, installed apps only.
+
+    Reads ``"__Installed Application"`` joined with ``"__Application"`` so
+    uninstalled or disabled apps can never have their Python hooks loaded.
+    """
+    rows = conn.execute(
+        """
+        SELECT DISTINCT a.app_name, a.source_path
+        FROM "__Installed Application" ia
+        JOIN "__Application" a
+          ON (a.name = ia.application OR a.app_name = ia.app_name)
+        WHERE ia.enabled = TRUE
+          AND ia.status = 'installed'
+          AND a.enabled = TRUE
+          AND a.source_path IS NOT NULL
+          AND a.source_path <> ''
+        ORDER BY a.app_name
+        """
+    ).fetchall()
+    result: list[tuple[str, Path]] = []
+    for row in rows:
+        if isinstance(row, dict):
+            app_name, source_path = row.get("app_name"), row.get("source_path")
+        else:
+            app_name, source_path = row[0], row[1]
+        if source_path:
+            result.append((str(app_name or ""), Path(str(source_path))))
+    return result
+
+
 def discover_and_register_site_hooks(
     cfg: Any,
     *,
+    conn: Any = None,
     lifecycle_registry: Any = None,
     worker_registry: Any = None,
     force: bool = False,
 ) -> dict[str, int]:
-    """Discover installed app ``hooks.py`` files for ``cfg`` and register them once."""
+    """Discover enabled, installed app ``hooks.py`` files and register them once.
+
+    Uses ``"__Installed Application"`` JOIN ``"__Application"`` (authoritative
+    source of truth) when ``cfg`` is a real ``SiteConfig`` or ``conn`` is given.
+    Broken ``hooks.py`` modules are logged loudly per app instead of silently
+    swallowed or crashing server startup.
+    """
     totals = {"doc_events": 0, "whitelisted_methods": 0, "job_handlers": 0, "event_handlers": 0}
     if lifecycle_registry is None:
         from galaxy.model.lifecycle import lifecycle as _lifecycle
 
         lifecycle_registry = _lifecycle
 
-    roots: list[Path] = []
-    for attr in ("apps_dir", "site_dir", "sites_dir"):
-        val = getattr(cfg, attr, None)
-        if not val:
-            continue
-        p = Path(val)
-        if attr == "apps_dir":
-            roots.append(p)
-        elif attr == "site_dir":
-            roots.append(p / "apps")
-        elif attr == "sites_dir":
-            roots.append(p.parent / "apps")
+    app_roots: list[Path] = []
+    owns_conn = False
+    db_conn = conn
+    if db_conn is None and hasattr(cfg, "identity") and hasattr(cfg, "path"):
+        from galaxy.database import connect_site
+
+        db_conn = connect_site(cfg)
+        owns_conn = True
+
+    try:
+        if db_conn is not None:
+            for _app_name, src in installed_app_source_paths(db_conn):
+                app_roots.append(src)
+        else:
+            # Fallback only for unit tests providing explicit apps_dir namespace
+            explicit_apps_dir = getattr(cfg, "apps_dir", None)
+            if explicit_apps_dir and Path(explicit_apps_dir).is_dir():
+                for child in sorted(Path(explicit_apps_dir).iterdir()):
+                    if child.is_dir():
+                        app_roots.append(child)
+    finally:
+        if owns_conn and db_conn is not None:
+            db_conn.close()
 
     seen: set[Path] = set()
-    for apps_root in roots:
-        if not apps_root.is_dir():
+    for app_root in app_roots:
+        hooks_file = (app_root / "hooks.py").resolve()
+        if not hooks_file.is_file() or hooks_file in seen:
             continue
-        for child in sorted(apps_root.iterdir()):
-            if not child.is_dir():
-                continue
-            hooks_file = (child / "hooks.py").resolve()
-            if not hooks_file.is_file() or hooks_file in seen:
-                continue
-            seen.add(hooks_file)
-            if not force and hooks_file in _LOADED_HOOK_PATHS:
-                continue
+        seen.add(hooks_file)
+        if not force and hooks_file in _LOADED_HOOK_PATHS:
+            continue
+        try:
             counts = register_app_hooks(
-                child,
+                app_root,
                 lifecycle_registry=lifecycle_registry,
                 worker_registry=worker_registry,
             )
             _LOADED_HOOK_PATHS.add(hooks_file)
             for key, value in counts.items():
                 totals[key] += value
+        except Exception:
+            logger.exception("Failed to load app hooks from %s", hooks_file)
     return totals

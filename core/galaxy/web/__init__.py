@@ -241,8 +241,12 @@ def create_app(cfg: SiteConfig, *, secret_key: str = _DEFAULT_DEV_SECRET) -> Sta
 
         discover_and_register_site_hooks(cfg)
     except Exception:
-        # Never block web startup on optional third-party app hook discovery
-        pass
+        import logging
+
+        logging.getLogger(__name__).exception(
+            "App hook discovery failed during startup for site %s",
+            getattr(cfg, "site_key", "unknown"),
+        )
     return app
 
 

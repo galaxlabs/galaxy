@@ -55,8 +55,12 @@ class WorkerRegistry:
         return {"jobs": j_count, "events": e_count}
 
 
-def build_default_registry() -> WorkerRegistry:
-    """Create a WorkerRegistry pre-populated with safe built-in system handlers."""
+def build_default_registry(cfg: Any = None, *, conn: Any = None) -> WorkerRegistry:
+    """Create a WorkerRegistry pre-populated with safe built-in system handlers.
+
+    When ``cfg`` (or ``conn``) is supplied, installed app ``job_handlers`` and
+    ``event_handlers`` are also loaded from ``"__Installed Application"``.
+    """
     reg = WorkerRegistry()
     reg.register_job("noop", lambda payload: {"status": "ok"})
     reg.register_job("audit_ping", lambda payload: {"pong": True, "echo": payload.get("echo")})
@@ -71,6 +75,10 @@ def build_default_registry() -> WorkerRegistry:
         "auth.login", "auth.logout",
     ):
         reg.register_event(ev, lambda payload: None)
+    if cfg is not None or conn is not None:
+        from galaxy.app_runtime.hooks import discover_and_register_site_hooks
+
+        discover_and_register_site_hooks(cfg, conn=conn, worker_registry=reg, force=True)
     return reg
 
 
