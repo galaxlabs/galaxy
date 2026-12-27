@@ -171,6 +171,23 @@ class CompiledField:
     columns: int | None = None
     presentation_options: Any = None
     is_system: bool = False
+    fetch_from: str | None = None
+    fetch_if_empty: bool = False
+    mandatory_depends_on: str | None = None
+    read_only_depends_on: str | None = None
+    ignore_user_permissions: bool = False
+    allow_on_submit: bool = False
+    translatable: bool = False
+    set_only_once: bool = False
+    no_copy: bool = False
+    print_hide: bool = False
+    report_hide: bool = False
+    in_standard_filter: bool = False
+    in_global_search: bool = False
+    bold: bool = False
+    allow_in_quick_entry: bool = False
+    allow_bulk_edit: bool = False
+    link_filters: str | None = None
     db_type: str | None = None
     category: str = ""
     storage_kind: str = "column"  # column | child_table | layout
@@ -231,6 +248,23 @@ class CompiledField:
             "width": self.width,
             "columns": self.columns,
             "presentation_options": _thaw(self.presentation_options),
+            "fetch_from": self.fetch_from,
+            "fetch_if_empty": self.fetch_if_empty,
+            "mandatory_depends_on": self.mandatory_depends_on,
+            "read_only_depends_on": self.read_only_depends_on,
+            "ignore_user_permissions": self.ignore_user_permissions,
+            "allow_on_submit": self.allow_on_submit,
+            "translatable": self.translatable,
+            "set_only_once": self.set_only_once,
+            "no_copy": self.no_copy,
+            "print_hide": self.print_hide,
+            "report_hide": self.report_hide,
+            "in_standard_filter": self.in_standard_filter,
+            "in_global_search": self.in_global_search,
+            "bold": self.bold,
+            "allow_in_quick_entry": self.allow_in_quick_entry,
+            "allow_bulk_edit": self.allow_bulk_edit,
+            "link_filters": self.link_filters,
             "is_system": self.is_system,
             "storage_kind": self.storage_kind,
             "is_relation": self.is_relation,
@@ -282,6 +316,23 @@ class CompiledField:
             "width": self.width,
             "columns": self.columns,
             "presentation_options": _thaw(self.presentation_options),
+            "fetch_from": self.fetch_from,
+            "fetch_if_empty": self.fetch_if_empty,
+            "mandatory_depends_on": self.mandatory_depends_on,
+            "read_only_depends_on": self.read_only_depends_on,
+            "ignore_user_permissions": self.ignore_user_permissions,
+            "allow_on_submit": self.allow_on_submit,
+            "translatable": self.translatable,
+            "set_only_once": self.set_only_once,
+            "no_copy": self.no_copy,
+            "print_hide": self.print_hide,
+            "report_hide": self.report_hide,
+            "in_standard_filter": self.in_standard_filter,
+            "in_global_search": self.in_global_search,
+            "bold": self.bold,
+            "allow_in_quick_entry": self.allow_in_quick_entry,
+            "allow_bulk_edit": self.allow_bulk_edit,
+            "link_filters": self.link_filters,
             "storage_kind": self.storage_kind,
         }
 
@@ -868,6 +919,23 @@ def _append_compiled(
             width=definition.get("width"),
             columns=definition.get("columns"),
             presentation_options=definition.get("presentation_options"),
+            fetch_from=definition.get("fetch_from"),
+            fetch_if_empty=bool(definition.get("fetch_if_empty", False)),
+            mandatory_depends_on=definition.get("mandatory_depends_on"),
+            read_only_depends_on=definition.get("read_only_depends_on"),
+            ignore_user_permissions=bool(definition.get("ignore_user_permissions", False)),
+            allow_on_submit=bool(definition.get("allow_on_submit", False)),
+            translatable=bool(definition.get("translatable", False)),
+            set_only_once=bool(definition.get("set_only_once", False)),
+            no_copy=bool(definition.get("no_copy", False)),
+            print_hide=bool(definition.get("print_hide", False)),
+            report_hide=bool(definition.get("report_hide", False)),
+            in_standard_filter=bool(definition.get("in_standard_filter", False)),
+            in_global_search=bool(definition.get("in_global_search", False)),
+            bold=bool(definition.get("bold", False)),
+            allow_in_quick_entry=bool(definition.get("allow_in_quick_entry", False)),
+            allow_bulk_edit=bool(definition.get("allow_bulk_edit", False)),
+            link_filters=definition.get("link_filters"),
             is_system=is_system,
             db_type=registry.resolve_db_type(
                 fieldtype,
