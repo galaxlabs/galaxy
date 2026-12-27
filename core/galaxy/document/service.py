@@ -386,10 +386,21 @@ class DocumentService:
         with self.conn.transaction():
             current = self._get(context, bundle, identity, authorize=False, lock=True)
             self._authorize(context, "write", bundle, document=current)
-            if bool(bundle.doctype_properties.get("is_submittable")) and int(current.data.get("docstatus") or 0) in (1, 2):
-                raise DocumentValidationError(
-                    f"Submitted or cancelled {doctype} record cannot be edited. Amend it to create a new draft."
-                )
+            if bool(bundle.doctype_properties.get("is_submittable")):
+                cur_docstatus = int(current.data.get("docstatus") or 0)
+                if cur_docstatus == 2:
+                    raise DocumentValidationError(
+                        f"Cancelled {doctype} record cannot be edited. Amend it to create a new draft."
+                    )
+                if cur_docstatus == 1:
+                    disallowed = [
+                        k for k in mutable_data
+                        if not getattr(bundle.field_map.get(k), "allow_on_submit", False)
+                    ]
+                    if not mutable_data or disallowed:
+                        raise DocumentValidationError(
+                            f"Submitted {doctype} record cannot be edited except allow_on_submit fields."
+                        )
             if expected_revision is not None and current.revision != expected_revision:
                 raise DocumentConflictError(
                     f"expected revision {expected_revision}, found {current.revision}"
@@ -397,7 +408,8 @@ class DocumentService:
             merged = current.to_dict()
             merged.update(thaw(mutable_data))
             values, children = self._prepare(
-                context, bundle, merged, creating=False, supplied=set(mutable_data)
+                context, bundle, merged, creating=False, supplied=set(mutable_data),
+                previous=current.data,
             )
             children = {name: rows for name, rows in children.items() if name in mutable_data}
             if "name" in mutable_data and mutable_data["name"] != current.name and not bool(
@@ -555,10 +567,14 @@ class DocumentService:
                 seed["name"] = f"{current.name}-1"
                 continue
             if k in bundle.field_map and bundle.field_map[k].is_child_table:
+                if getattr(bundle.field_map[k], "no_copy", False):
+                    continue
                 seed[k] = [
                     {ck: cv for ck, cv in dict(row).items() if ck not in _child_drop_cols}
                     for row in (v or ())
                 ]
+                continue
+            if k in bundle.field_map and getattr(bundle.field_map[k], "no_copy", False):
                 continue
             if k in writable:
                 seed[k] = v
@@ -661,6 +677,7 @@ class DocumentService:
         creating: bool,
         supplied: set[str] | None = None,
         child: bool = False,
+        previous: Mapping[str, Any] | None = None,
     ) -> tuple[dict[str, Any], dict[str, list[Mapping[str, Any]]]]:
         if not isinstance(data, Mapping):
             raise DocumentValidationError("document data must be a mapping")
@@ -668,7 +685,7 @@ class DocumentService:
         unknown = set(data) - set(bundle.field_map)
         if unknown:
             raise DocumentValidationError(f"unknown fields: {sorted(unknown)}")
-        writable = set(self.policy.writable_fields(context, bundle))
+        writable = set(bundle.writable_fields) if child else set(self.policy.writable_fields(context, bundle))
         for name in supplied:
             field = bundle.field_map[name]
             if name in _CONTROLLED_SYSTEM_FIELDS and not (child and name in {"id", "name"}):
@@ -677,6 +694,14 @@ class DocumentService:
                 if child and name in {"id", "name"}:
                     continue
                 raise DocumentValidationError(f"field {name!r} is not writable")
+            if (
+                not creating
+                and getattr(field, "set_only_once", False)
+                and previous is not None
+                and not self._is_empty(previous.get(name))
+                and data.get(name) != previous.get(name)
+            ):
+                raise DocumentValidationError(f"{bundle.doctype}.{name}: can only be set once")
         values: dict[str, Any] = {}
         children: dict[str, list[Mapping[str, Any]]] = {}
         source = dict(data)
@@ -803,8 +828,8 @@ class DocumentService:
             raise DocumentNotFoundError(f"{bundle.doctype} {identity!r} was not found")
         return self._document_from_row(context, bundle, row)
 
-    def _document_from_row(self, context, bundle, row) -> Document:
-        readable = set(self.policy.readable_fields(context, bundle))
+    def _document_from_row(self, context, bundle, row, *, via_parent: bool = False) -> Document:
+        readable = set(bundle.readable_fields) if via_parent else set(self.policy.readable_fields(context, bundle))
         data: dict[str, Any] = {}
         for field in bundle.fields:
             if field.fieldname not in readable or field.is_layout or field.sensitive:
@@ -820,7 +845,6 @@ class DocumentService:
 
     def _load_children(self, context, parent_bundle, field, parent_id):
         child = self._bundle(context, field.child_doctype or "")
-        self._authorize(context, "read", child)
         physical = self._physical(child)
         if not {"parent_id", "parent_field"} <= set(physical):
             raise DocumentStorageError(f"child DocType {child.doctype!r} lacks parent envelope")
@@ -832,7 +856,7 @@ class DocumentService:
             ),
             (parent_id, field.fieldname),
         ).fetchall()
-        return tuple(self._document_from_row(context, child, row).data for row in rows)
+        return tuple(self._document_from_row(context, child, row, via_parent=True).data for row in rows)
 
     def _sync_children(self, context, parent, parent_id, collections) -> None:
         for parent_field in parent.fields:
@@ -841,7 +865,6 @@ class DocumentService:
             if parent_field.fieldname not in collections:
                 continue
             child = self._bundle(context, parent_field.child_doctype or "")
-            self._authorize(context, "write", child)
             physical = self._physical(child)
             required_envelope = {"parent_id", "parent_doctype", "parent_field", "idx"}
             if not required_envelope <= set(physical):

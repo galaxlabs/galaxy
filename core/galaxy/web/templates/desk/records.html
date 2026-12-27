@@ -213,6 +213,15 @@
       </tbody>
     </table>
   </div>
+  {% if pagination %}
+  <div class="gx-list-footer">
+    <div class="gx-report-actions" style="font-size:12px;color:var(--gx-muted);" data-report-pagination hx-boost="true" hx-target="#gx-report-panel" hx-select="#gx-report-panel" hx-swap="outerHTML" hx-push-url="true">
+      {% if pagination.has_prev %}<a class="gx-toolbar-btn" href="/records/{{ doctype.name|urlencode }}?view=report&group_by={{ report_group_by|urlencode }}&agg={{ report_agg|urlencode }}&value_field={{ report_value_field|urlencode }}&page={{ pagination.page - 1 }}&limit={{ pagination.limit }}">← Prev</a>{% endif %}
+      <span>Page <strong>{{ pagination.page }}</strong> / {{ pagination.total_pages }} ({{ pagination.total }} total)</span>
+      {% if pagination.has_next %}<a class="gx-toolbar-btn" href="/records/{{ doctype.name|urlencode }}?view=report&group_by={{ report_group_by|urlencode }}&agg={{ report_agg|urlencode }}&value_field={{ report_value_field|urlencode }}&page={{ pagination.page + 1 }}&limit={{ pagination.limit }}">Next →</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
 </section>
 {% else %}
 <section class="panel list-panel" id="gx-records-panel" aria-labelledby="record-list-title" data-list-view>
@@ -232,7 +241,7 @@
           <button type="button" class="gx-cmd-item" style="width:100%;border:0;border-block-start:1px solid var(--gx-border,#e5e7eb);background:transparent;cursor:pointer;margin-block-start:4px;padding-block-start:6px;" data-reset-cols>Reset columns</button>
         </div>
       </details>
-      <span><span data-list-count>{{ records|length }}</span> of {{ records|length }} loaded</span>
+      <span><span data-list-count>{{ records|length }}</span> of {{ pagination.total if pagination else records|length }} records</span>
     </div>
   </div>
   <div class="gx-saved-filters" data-saved-filters aria-label="Saved filters"></div>
@@ -288,9 +297,9 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="{{ (fields|length) + 1 }}"><div class="list-empty"><span class="empty-icon" aria-hidden="true">◇</span><strong>No {{ doctype.label }} records yet</strong><span>{% if capabilities.create %}Create the first record to get started.{% else %}Records available to your account will appear here.{% endif %}</span>{% if capabilities.create %}<a class="btn" href="/records/{{ doctype.name|urlencode }}/new">New {{ doctype.label }}</a>{% endif %}</div></td></tr>
+        <tr><td colspan="{{ (fields|length) + 2 }}"><div class="list-empty"><span class="empty-icon" aria-hidden="true">◇</span><strong>No {{ doctype.label }} records yet</strong><span>{% if capabilities.create %}Create the first record to get started.{% else %}Records available to your account will appear here.{% endif %}</span>{% if capabilities.create %}<a class="btn" href="/records/{{ doctype.name|urlencode }}/new">New {{ doctype.label }}</a>{% endif %}</div></td></tr>
         {% endfor %}
-        <tr class="list-no-results" data-list-no-results hidden><td colspan="{{ (fields|length) + 1 }}"><div class="list-empty"><span class="empty-icon" aria-hidden="true">⌕</span><strong>No matching records</strong><span>Try a different search term.</span></div></td></tr>
+        <tr class="list-no-results" data-list-no-results hidden><td colspan="{{ (fields|length) + 2 }}"><div class="list-empty"><span class="empty-icon" aria-hidden="true">⌕</span><strong>No matching records</strong><span>Try a different search term.</span></div></td></tr>
       </tbody>
     </table>
   </div>

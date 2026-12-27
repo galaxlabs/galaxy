@@ -40,7 +40,7 @@ def render_document_html(
 
     rows_html: list[str] = []
     for f in bundle.fields:
-        if f.is_layout or f.is_child_table or f.sensitive or f.hidden or f.fieldtype == "Secret":
+        if f.is_layout or f.is_child_table or f.sensitive or f.hidden or getattr(f, "print_hide", False) or f.fieldtype == "Secret":
             continue
         raw = doc_data.get(f.fieldname)
         if raw is None or raw == "":

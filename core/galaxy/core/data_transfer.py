@@ -104,7 +104,12 @@ def export_records(
     allowed_fields = [
         f.fieldname
         for f in bundle.fields
-        if not f.is_layout and not f.is_child_table and not f.sensitive and f.fieldtype != "Secret"
+        if not f.is_layout
+        and not f.is_child_table
+        and not f.sensitive
+        and not getattr(f, "hidden", False)
+        and not getattr(f, "report_hide", False)
+        and f.fieldtype != "Secret"
     ]
     if "name" not in allowed_fields:
         allowed_fields.insert(0, "name")

@@ -72,7 +72,9 @@
        {% if field.depends_on %}data-depends-on='{{ field.depends_on|tojson }}'{% endif %}
        {% if field.visible_when %}data-visible-when='{{ field.visible_when|tojson }}'{% endif %}
        {% if field.required_when %}data-required-when='{{ field.required_when|tojson }}'{% endif %}
-       {% if field.read_only_when %}data-read-only-when='{{ field.read_only_when|tojson }}'{% endif %}>
+       {% if field.read_only_when %}data-read-only-when='{{ field.read_only_when|tojson }}'{% endif %}
+       {% if field.fetch_from %}data-fetch-from="{{ field.fetch_from }}"{% endif %}
+       {% if field.fetch_if_empty %}data-fetch-if-empty="1"{% endif %}>
     {% if locked %}<dl class="document-readonly"><dt id="label-{{ field.fieldname }}">{{ field.label }}</dt><dd id="field-{{ field.fieldname }}" class="control-wrap">{{ field_control(field, value, field.fieldname, editable, doctype_name, none, link_labels) }}</dd></dl>
     {% else %}<label class="document-label" id="label-{{ field.fieldname }}" for="input-{{ field.fieldname }}">{{ field.label }}{% if field.required %}<span class="required-mark" aria-hidden="true"> *</span><span class="sr-only"> required</span>{% endif %}</label><div id="field-{{ field.fieldname }}" class="control-wrap">{{ field_control(field, value, field.fieldname, editable, doctype_name, 'input-' ~ field.fieldname, link_labels) }}</div>{% endif %}
     {% if field.help_text or field.description %}{% if field.show_description_on_click %}<details class="mt-1 text-xs text-slate-600"><summary class="cursor-pointer font-medium text-indigo-700 hover:underline">Help</summary><p class="field-help mt-1 leading-5 text-slate-600">{{ field.help_text or field.description }}</p></details>{% else %}<p class="field-help mt-1.5 text-xs leading-5 text-slate-600">{{ field.help_text or field.description }}</p>{% endif %}{% endif %}
