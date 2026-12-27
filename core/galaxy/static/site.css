@@ -1612,3 +1612,16 @@ body {
 @media (max-width: 720px) {
   .quick-entry-grid { grid-template-columns: 1fr; }
 }
+
+
+/* v0.12.1 Fix: keep Espresso sidebar names & labels visible even on narrow panes (<= 900px) */
+.gx-espresso-sidebar .gx-nav-label { display: block !important; }
+.gx-espresso-sidebar .gx-text { display: inline !important; }
+.gx-espresso-sidebar .gx-sidebar-nav a { justify-content: flex-start !important; padding: 0 10px !important; }
+@media (max-width: 900px) {
+  .gx-sidebar.gx-espresso-sidebar {
+    width: var(--gx-sidebar-w) !important;
+    flex: 0 0 var(--gx-sidebar-w) !important;
+    padding: 10px 8px !important;
+  }
+}
